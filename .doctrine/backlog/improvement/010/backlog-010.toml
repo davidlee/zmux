@@ -5,10 +5,10 @@ id = 10
 slug = "show-session-state-as-an-icon-in-zp"
 title = "Show session state as an icon in zp"
 kind = "improvement"
-status = "started"
-resolution = ""
+status = "resolved"
+resolution = "done"
 created = "2026-11-09"
-updated = "2026-11-10"
+updated = "2026-12-08"
 tags = ["area:picker", "area:upstream"]
 
 # outbound-only. Cross-kind structural edges (e.g. references with a role

@@ -40,12 +40,18 @@ by commit. The wrapper sets a default `ZP_LABEL_MARKS` for the four `state` valu
 icons zsh, Emacs and the harness titles use (`--set-default`, so a caller's own value, even
 empty, wins). DEC-011 and the README say so.
 
-## When upstream releases
+## Upstream released (2026-12-09)
 
-- Point `pkgs/zp` back at the upstream tag, and update DEC-011 and the README.
-- If upstream rejects or reshapes either change, decide whether to keep the fork.
+PR #17 merged 2026-11-09, with one more review change: a later entry for the same label
+replaces an earlier one, so a map extends by appending. Upstream v0.6.0 (2026-11-10)
+carries it and the `$out` fix. `pkgs/zp` pins `v0.6.0` by tag; nothing between the fork
+pin and the tag but the PR and the release. DEC-011, the README and the CHANGELOG say so.
+The fork's `zmux` branch is no longer used.
 
-## Open
+## Left open
+
+Not a reason to keep this item open; a new item if it matters.
+
 
 - `state` is intent; zmx's `ended`/`exit_code` are the fact (README: show both). zmx 0.8.1's
   `list` carries no `ended`, so a mark can only reflect the label for now. Revisit once zmx

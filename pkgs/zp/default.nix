@@ -1,7 +1,4 @@
-# zp, the picker (DEC-011): upstream's script, from our fork while
-# `ZP_LABEL_MARKS` waits upstream (IMP-010, EarthmanMuons/zmx-picker#17). The
-# `local +x out` fix in daemon_pid is on upstream main, unreleased. Return to an
-# upstream tag once both ship. Its `zmx` is whatever
+# zp, the picker (DEC-011): upstream's script, unforked. Its `zmx` is whatever
 # this package set calls zmx, which under the overlay is the wrapper, so sessions
 # created from zp get labels and a scope. jj stays optional, found on the
 # caller's PATH if it is there.
@@ -28,14 +25,13 @@
 in
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "zmx-picker";
-    version = "0.5.0-unstable-2026-11-10";
+    version = "0.6.0";
 
-    # Branch `zmux`: upstream main plus the PR's two commits.
     src = fetchFromGitHub {
-      owner = "davidlee";
+      owner = "EarthmanMuons";
       repo = "zmx-picker";
-      rev = "edacb774394824aaa9510f4555e6558eb9bbab04";
-      hash = "sha256-eIKI8TEyB20cNVsGOmmYLnsMXUXxHu5qHn7hFhpLBEU=";
+      tag = "v${finalAttrs.version}";
+      hash = "sha256-4UJHwzIYXocjpQ88Yr0i8o21GC4nMNl0ThVrQPQDNno=";
     };
 
     nativeBuildInputs = [makeWrapper];
