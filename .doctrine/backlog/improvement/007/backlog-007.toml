@@ -5,10 +5,10 @@ id = 7
 slug = "start-agents-in-a-session-without-remembering-to"
 title = "Start agents in a session without remembering to"
 kind = "improvement"
-status = "open"
-resolution = ""                 # seeded empty so `backlog edit` sets it in place
+status = "resolved"
+resolution = "done"
 created = "2026-11-06"
-updated = "2026-11-06"
+updated = "2026-12-08"
 tags = ["area:devshell", "area:harness", "area:zsh"]
 
 # outbound-only. Cross-kind structural edges (e.g. references with a role

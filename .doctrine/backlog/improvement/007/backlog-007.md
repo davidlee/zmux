@@ -48,3 +48,9 @@ Live on the host (2026-11-06): the operator's `claude` in `/tmp/checky` landed i
 
 `script -qefc` in the tests is util-linux's syntax, so `wrapper-tests` on aarch64-darwin
 is unchecked (CHR-001).
+
+## Closed (2026-12-09)
+
+The operator verified a jailed session survives a real WM restart (step 1). Step 2's
+remaining flakes are CHR-030 in `~/flakes`, which owns them. `jpi` in `~/dev/orrery`
+resolves through dev-envs' `shorthand` with no per-project change.
