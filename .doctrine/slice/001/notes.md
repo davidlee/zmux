@@ -89,6 +89,13 @@ probe:
 - P03 pi implement, review fixes + 17 cases ($0.10): hit the 900 s wall clock while re-running mutants; edits had landed and were green (130 cases), so no continuation. It also bounded stop_client's wait (ALRM timer): a client that ignores TERM made `wait` hang, which is why the "no stop" mutant hung the suite in the first mutation pass.
 - Orchestrator mutation passes: pass 1 (12 mutants) left "no lock in --detach" alive and the "no stop" mutant hanging; pass 2 (14 mutants incl. Opus's survivors) killed every one, no hangs. Red want lines checked (prefix-cmd mutant: want attach of zmux.2, got none — the handle of zmux.1 was returned).
 
+### C5 passes (PHASE-05, nix-config)
+- P05 pi read, form probe ($0.002): the ~/flakes form cannot reach the zmx-new store path; the orchestrator put a PATH-tooled copy of zmux's zmx-new under ~/flakes/.doctrine/state/zmux-sl001/bin for local runs.
+- P05 pi implement, test writer ($0.068): 17 + 6 cases, red on placeholders, fixture self-check; clean. Stub shebangs were `#!/usr/bin/env bash`, absent in the nix sandbox (every labelled case failed in the check): orchestrator fixed (shebang from `$BASH`). Orchestrator tightened stderr line counts.
+- P05 pi implement, code + nix wiring ($0.050): green first pass locally; dropped unused `lib` (deadnix); clean.
+- P05 pi judgement review ($0.045): 11 findings. F1 (has_preset misses an unterminated last line → second table) fixed + case; F2 (unbounded flock) fixed: `flock -w 10`, timeout exits 1; F6/F7/F8 test gaps closed (tool exit status, spaced HCOM_DIR vs eval, deterministic lock case 14b); rest accepted (Autonomy log).
+- Orchestrator mutation pass (12 mutants + 3 after review): all killed but one equivalent (`"$tool" "$@"; exit 0` under set -e). Case 14b as first written asserted after `wait` on the holder and could not fail: caught by its negative control (no-lock mutant), fixed.
+
 ## Harvest
 <!-- single-copy: updated in place each harvest; ids only, never restated content -->
 fresh-as-of: 2026-12-13 · plan authored and reviewed; phases materialised · f633cba
@@ -167,3 +174,11 @@ Preflight, 2026-12-13 (seat that sketched orchestration.md). Charters point here
 - PHASE-03 · Opus review M1/M2/m1/m2 fixed: CMD with tab/newline is a usage error (zmx list can't carry it, so creation could never be proven); lock failure exits 1 before any zmx call; --close exits 1 when zmx list fails; a cmd match with a malformed pid/created is not returned · fail closed, no change to the kill rules · decided
 - PHASE-03 · Opus m3 (leaked sessions on rare races exit 1 with an orphan running CMD) and m4 (--detach's step-7 kill has the same check-to-kill window as --close; design's Limit covers only --close) logged for reconcile, no code · design wording; no wrong kill · deferred
 - PHASE-03 · /tmp lock fallback shared across users → IMP-012 · out of scope; changes the design's file name · deferred
+- PHASE-05 · EN-2 treated as met for code: PHASE-04 is code-complete (nix-config d20f5088), only its VH-1 (user) open · charter; PHASE-05 needs the store path, not the switch · decided
+- PHASE-05 · hcom-env validates the label's project and the identifier before the mismatch line, so an invalid value is one stderr line; hcom-run adds no line of its own when hcom-env fails · EX-2 "one stderr line" · decided
+- PHASE-05 · `--enrol` without `-- CMD` is a usage error (exit 2); the CMD form without --enrol unsets an ambient JAIL_HCOM_ENROL · EX-1 "only with -- CMD"; a silent no-op flag would mislead a jail runner · decided
+- PHASE-05 · identifier = session name up to its last dot; `zmx get` bounded by `timeout 3`, failure read as unlabelled; ensure lock `flock -w 10`, timeout exits 1 (harness runs unwrapped) · design "up to its dot"; ISS-003-style hangs must not block a harness start (review F2) · decided
+- PHASE-05 · scope-check seam is the env var HCOM_ENV_CGROUP (default /proc/self/cgroup); no runtimeInputs (scripts exec the harness with the caller's PATH); flock, hcom, hcom-env by store path, coreutils/timeout from PATH · EX-3 "injectable"; design § Packaging · decided
+- PHASE-05 · the hcom-env/hcom-run checks are not wired into `just test`: there they run against agents' own lock (zmux from GitHub, no --identity yet) and would be red until the user ships zmux; flakes/justfile also carries another writer's diff · wire after the ship (user gate) · deferred
+- PHASE-05 · ~/.config/zsh/functions.zsh committed hunk-only (`git apply --cached`), leaving another writer's uncommitted codex2 hunk in place · commit by path would have taken their edit · decided
+- PHASE-05 · review F3 (no cleanup of the temp file when mv fails), F4 (`$UID` vs `id -u`), F5 (untested empty-output branch in hcom-run), F9 (case 1 name), F11 (identity with a missing line reads as invalid project) accepted; F10 (ambient JAIL_HCOM_ENROL passes through hcom-run into the harness) left for PHASE-06, which owns enrolment · minor, no wrong behaviour on real inputs · decided

@@ -147,6 +147,21 @@ checks see the *pushed* zmux; until the user ships, override with
 `--override-input zmux path:/home/david/dev/zmux` for local checks only,
 never in a committed lock). VH-1/VH-2 wait for the user gate.
 
+*C5 outcome (2026-12-13): nix-config 88a9617c, phase `in_progress` (VH-1,
+VH-2 open).* `agents/hcom-env.sh`, `hcom-run.sh`, their `.nix`, tests
+(`hcom-env.test.sh` 18 cases, `hcom-run.test.sh` 6) run by
+`hcom-tools-test.nix` as checks `hcom-env`/`hcom-run`; `nix flake check` on
+agents green with the zmux override. Homes resolve both through
+`overlays/agents-host.nix`. For C6: the runner is
+`hcom-env --ensure --enrol -- <launcher>`; it exports HCOM_DIR, HCOM_TAG and
+JAIL_HCOM_ENROL=1, unsets an ambient JAIL_HCOM_ENROL without --enrol, closes
+its lock fd before exec, adds nothing to PATH, and exits 1 (one line) when it
+cannot name a mailbox (no session, bad token, lock timeout 10 s). hcom-run
+does not unset JAIL_HCOM_ENROL (review F10): PHASE-06 decides whether the
+host shim should. Stub scripts in check sandboxes need a real shebang
+(`$BASH`), not `/usr/bin/env`. The checks are not in `just test` yet (red
+against agents' GitHub-locked zmux until the ship): user gate item.
+
 **PHASE-06.** Scratch variant behind an impure env flag; shorthands
 untouched (EX-2: compare drvPaths). Dispatcher for the entry (jail.nix's
 entry is static). Gates EX-3 and EX-4 are checkable by an agent from the
