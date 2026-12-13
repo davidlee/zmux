@@ -102,7 +102,7 @@ probe:
 
 ## Harvest
 <!-- single-copy: updated in place each harvest; ids only, never restated content -->
-fresh-as-of: 2026-12-14 · PHASE-05 (leg A done; rescope; design relocked rev 85) · d6b0cea
+fresh-as-of: 2026-12-14 · audit RV-004 concluded; PHASE-05 completed; PHASE-08 VA-1 done, VH-1 deferred by user · 53748ed
 
 ### Produced
 - PHASE-09, 01, 02, 03 (zmux abb96b6, 83515f7, 5f34e23, 64696dc; F-1 raiser re-check 3703f01); shipped
@@ -113,6 +113,9 @@ fresh-as-of: 2026-12-14 · PHASE-05 (leg A done; rescope; design relocked rev 85
 - trust-review-phase-06.md — EX-5, B1/B2/M1-M3, relay study
 - minted: IMP-012 /tmp lock fallback shared; IMP-014 hcom outside a session; ISS-005 Codex workspace-write cannot open peers; ISS-006 false process_exit after tmux launch; RSK-001 jails reach host loopback; IMP-013 jail net isolation; CHR-004 hcom upstream asks; IDE-008 jailed-agent messaging research
 - orchestration.md — leg A charters C1-C8 outcomes
+- PHASE-08 VA-1 records sweep (1c1d446, c7d2ea9): README hcom entry; DEC-014..021 amended; IDE-005 resolved·promoted
+- PHASE-05 VH-2 passed 2026-12-14 (peer own scope, preset via terminal.active); PHASE-05 completed
+- RV-004 reconciliation audit, concluded
 
 ### Learned
 - mem.fact.zmux.hcom-strips-hcom-terminal — preset via terminal.active, not the env var
@@ -122,7 +125,9 @@ fresh-as-of: 2026-12-14 · PHASE-05 (leg A done; rescope; design relocked rev 85
 ### Open
 - DEC-021 — jailed agents leave hcom; supersedes DEC-017/018/020; DEC-019 now host-only (reconcile)
 - QUE-001 — messaging layer for jailed agents (IDE-008)
-- RSK-001 — inject-port exposure: user has not ruled accept/mitigate
+- RSK-001 — accepted by user 2026-12-14 (resolved·accepted); DEC-021 + design wording owed (RV-004 F-5)
+- PHASE-08 VH-1 — operator host check deferred by user 2026-12-14; PHASE-08 stays in_progress (RV-004 F-12)
+- RV-004 brief — design wording F-1..F-5 for /reconcile; follow-ups IMP-015, IMP-016, CHR-005, IMP-017
 - design.md wording for reconcile: launch handle / Verification same-argv sentences; § Names and labels "folded and sanitised"; § Mailbox identity step 4 + inq-preset (terminal.active); --detach check-to-kill window (m4) and orphan races (m3); EX-2 overlay wording; flakes/agents/flake.nix:12 comment
 - peers misread hcom reply rules (--intent ack without --reply-to) — shared-skill follow-up named in design § Jails security row
 

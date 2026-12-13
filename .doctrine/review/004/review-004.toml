@@ -1,0 +1,349 @@
+id    = 4
+slug  = "reconciliation-review-of-sl-001"
+title = "reconciliation review of SL-001"
+# no status — a review's status is DERIVED from its findings, so
+# it is never stored (the storage rule forbids derived data in authored files).
+
+[review]
+facet     = "reconciliation"     # scope|design|plan|phase-plan|implementation|code-review|reconciliation
+raiser    = "auditor"
+responder = "author"
+rounds_base = 0
+contests_base = 0
+concluded = true
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = "Conformance audit of SL-001: zmux de99897..HEAD and nix-config slice commits read against design.md (rev 85) and DEC-014..021/ADR-003; zmux gate and four nix-config agents checks run green; conformance --against range; live VH evidence from PHASE-05. 13 findings terminal: 5 design-wrong (brief), 4 follow-up (IMP-015, IMP-016, CHR-005, IMP-017), 4 tolerated incl. user-deferred PHASE-08 VH-1."
+
+[target]                   # the outbound `reviews` edge: RV-NNN ──reviews──▶ <ref>
+ref   = "SL-001"
+
+[[finding]]
+id = "F-1"
+status = "verified"
+severity = "minor"
+title = "Expected design to describe how hcom-env sets the zmux preset and the zsh hcom() function; observed HCOM_TERMINAL export and no hcom()"
+detail = """
+design.md:211 says hcom-run "Exports HCOM_TERMINAL=zmux". Code: hcom-run.sh exports no HCOM_TERMINAL (c9ff1cb1; hcom strips it from launched tools, mem.fact.zmux.hcom-strips-hcom-terminal); hcom-env.sh:136-206 writes `[terminal] active = "zmux"`. design.md:407 and :431 say --ensure writes the preset only, when absent. The zsh hcom() (functions.zsh:205-208) is absent from design. DEC-015 already amended in PHASE-08 VA-1.
+"""
+disposition = "design-wrong"
+response = "Reconcile design.md § hcom-run step 3, § Mailbox identity --ensure step 4 and Ownership table, § Host launchers: terminal.active written by hcom-env --ensure (c9ff1cb1); hcom() routes a bare hcom through hcom-env inside a session (058ba851). Brief: Per-slice."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "design-wrong"
+response = "Reconcile design.md § hcom-run step 3, § Mailbox identity --ensure step 4 and Ownership table, § Host launchers: terminal.active written by hcom-env --ensure (c9ff1cb1); hcom() routes a bare hcom through hcom-env inside a session (058ba851). Brief: Per-slice."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-2"
+status = "verified"
+severity = "minor"
+title = "Expected design wording to match landed names, handle and limits; observed the Harvest-Open wording still unreconciled"
+detail = """
+notes.md § Harvest → Open. design.md:297, 312, 322 say "folded"; zmx-new.sh:87 name_part sanitises (autonomy log PHASE-01). design.md:194 Limit covers only --close; Opus m3/m4 (PHASE-03 autonomy log, deferred).
+"""
+disposition = "design-wrong"
+response = "Reconcile design.md: § Names and labels 'folded' -> sanitised (dots to _, others outside [a-zA-Z0-9_-] to -); launch handle and Verification same-argv sentences; § Limit extends to --detach's step-7 check-to-kill window (m4) and the orphan races (m3). The PHASE-04 EX-2 overlay wording lives in plan.toml and is off-surface (see F-6). Brief: Per-slice."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "design-wrong"
+response = "Reconcile design.md: § Names and labels 'folded' -> sanitised (dots to _, others outside [a-zA-Z0-9_-] to -); launch handle and Verification same-argv sentences; § Limit extends to --detach's step-7 check-to-kill window (m4) and the orphan races (m3). The PHASE-04 EX-2 overlay wording lives in plan.toml and is off-surface (see F-6). Brief: Per-slice."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-3"
+status = "verified"
+severity = "minor"
+title = "Expected design to state the fail-closed rules zmx-new landed with; observed them only in code, tests and the autonomy log"
+detail = """
+zmx-new.sh: CMD with tab/newline is a usage error (339-343); lock open/take failure exits 1 (229-231); --close exits 1 when zmx list fails (412-416), design's step 3 only names absent -> 0; a cmd match with non-numeric pid/created is not returned (318-321, 365-369); "$HOME is never a project" fallback (160) is missing from § Names and labels step 3. All tested; decisions in autonomy log (PHASE-01, PHASE-03).
+"""
+disposition = "design-wrong"
+response = "Reconcile design.md § Launch flow (--detach/--close) and § Names and labels step 3 with the landed, tested rules. Brief: Per-slice."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "design-wrong"
+response = "Reconcile design.md § Launch flow (--detach/--close) and § Names and labels step 3 with the landed, tested rules. Brief: Per-slice."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-4"
+status = "verified"
+severity = "minor"
+title = "Expected design § Code impact and the selector registry to cover every touched path; observed omissions in both repos"
+detail = """
+`doctrine slice conformance 1 --against de99897..HEAD`: only non-record undeclared path is flake.nix (83515f7, 64696dc add git/util-linux to test inputs). plan.md:77 already noted agents-host.nix missing from § Code impact.
+"""
+disposition = "design-wrong"
+response = "Reconcile design.md § Code impact (nix-config: overlays/agents-host.nix and hosts.nix wiring, agents/hcom-tools-test.nix and test scripts, zsh hcom()); zmux flake.nix test deps (git, util-linux comments). Load-bearing: doctrine slice selector add 1 flake.nix design-target (or rm its scope-relevant row and add design-target); § Code impact is the mirror. Brief: Per-slice."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "design-wrong"
+response = "Reconcile design.md § Code impact (nix-config: overlays/agents-host.nix and hosts.nix wiring, agents/hcom-tools-test.nix and test scripts, zsh hcom()); zmux flake.nix test deps (git, util-linux comments). Load-bearing: doctrine slice selector add 1 flake.nix design-target (or rm its scope-relevant row and add design-target); § Code impact is the mirror. Brief: Per-slice."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-5"
+status = "verified"
+severity = "minor"
+title = "Expected records to show RSK-001 accepted (user, 2026-12-14); observed design and DEC-021 still say the user decides at the home switch"
+detail = """
+RSK-001 resolved·accepted (53748ed). design.md:462, :592; DEC-021 consequences; notes.md § Harvest Open line on RSK-001.
+"""
+disposition = "design-wrong"
+response = "Reconcile design.md § Security posture (line 462) and § Open risks (592): RSK-001 accepted 2026-12-14, mitigation IMP-013/CHR-004. Governance: REV on DEC-021 consequences, replace 'home switched with no ruling yet; RSK-001 stays open'. Harvest refresh in notes. Brief: Per-slice + REV."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "design-wrong"
+response = "Reconcile design.md § Security posture (line 462) and § Open risks (592): RSK-001 accepted 2026-12-14, mitigation IMP-013/CHR-004. Governance: REV on DEC-021 consequences, replace 'home switched with no ruling yet; RSK-001 stays open'. Harvest refresh in notes. Brief: Per-slice + REV."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-6"
+status = "verified"
+severity = "minor"
+title = "Expected plan criteria to match the landed hcom-run; observed PHASE-05 EX-2/VT-2 and PHASE-04 EX-2 still name HCOM_TERMINAL and the original overlay path"
+detail = """
+plan.toml:175 PHASE-05 EX-2 "exports HCOM_DIR, HCOM_TAG and HCOM_TERMINAL=zmux"; :182 VT-2 keywords include HCOM_TERMINAL (hcom-run.test.sh:168-316 asserts it empty). PHASE-04 EX-2 names overlays/agents.nix (autonomy log: agents-host.nix).
+"""
+disposition = "tolerated"
+response = "plan.toml EN/EX/VT ids are immutable-append and off reconcile's surface. The criteria record what was planned; the autonomy log and DEC-015 (amended) record the deviation, and design.md (F-1, F-2) will carry the truth. The VT-2 keyword still matches because hcom-run.test.sh asserts HCOM_TERMINAL is empty."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "tolerated"
+response = "plan.toml EN/EX/VT ids are immutable-append and off reconcile's surface. The criteria record what was planned; the autonomy log and DEC-015 (amended) record the deviation, and design.md (F-1, F-2) will carry the truth. The VT-2 keyword still matches because hcom-run.test.sh asserts HCOM_TERMINAL is empty."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-7"
+status = "verified"
+severity = "minor"
+title = "Expected a bare hcom inside a session to run hcom; observed hcom() runs nothing when hcom-env cannot name a mailbox"
+detail = """
+functions.zsh:205-208 runs `hcom-env -- hcom`; hcom-env.sh die paths (72, 118, 121, 130, 133, 221) exit 1 without exec. hcom-run falls back to the tool. Inference from code; not reproduced.
+"""
+disposition = "follow-up"
+response = "IMP-015."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "follow-up"
+response = "IMP-015."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-8"
+status = "verified"
+severity = "minor"
+title = "Expected the hcom-env/hcom-run checks in the routine test recipe; observed them only as nix checks run by hand"
+detail = """
+Autonomy log PHASE-05 (deferred): not wired into ~/flakes just test pending zmux ship and another writer's justfile diff. zmux now shipped.
+"""
+disposition = "follow-up"
+response = "IMP-016. Both checks built green in this audit (nix build agents#checks.x86_64-linux.hcom-env, .hcom-run)."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "follow-up"
+response = "IMP-016. Both checks built green in this audit (nix build agents#checks.x86_64-linux.hcom-env, .hcom-run)."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-9"
+status = "verified"
+severity = "nit"
+title = "Expected nix-config comments to match DEC-021 and no leftover scratch launcher; observed stale jail wording and a scratch zmx-new copy"
+detail = """
+overlays/agents-host.nix:3-4 "host and jails run one hcom build"; agents/flake.nix:12 comment; untracked ~/flakes/.doctrine/state/zmux-sl001/bin/zmx-new (2026-12-13).
+"""
+disposition = "follow-up"
+response = "CHR-005."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "follow-up"
+response = "CHR-005."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-10"
+status = "verified"
+severity = "nit"
+title = "Expected doctrine check gate to run the project gate; observed it fails: no just gate recipe"
+detail = """
+`doctrine check gate` -> "justfile does not contain recipe `gate`".
+"""
+disposition = "follow-up"
+response = "IMP-017. The project gate (just lint && just test && nix flake check) passed in this audit."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "follow-up"
+response = "IMP-017. The project gate (just lint && just test && nix flake check) passed in this audit."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-11"
+status = "verified"
+severity = "nit"
+title = "Expected a --detach peer's project label to follow its parent's; observed it follows the opener's directory"
+detail = """
+zmx-new.sh:348, 356 derive project from PWD. Inference; design silent.
+"""
+disposition = "tolerated"
+response = "Matches the wrapper's derived-label rule for any launch from a directory; a relabelled parent's peers still share its mailbox via hcom's script env. No observed harm. Note for design § Launch flow if reconcile touches it."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "tolerated"
+response = "Matches the wrapper's derived-label rule for any launch from a directory; a relabelled parent's peers still share its mailbox via hcom's script env. No observed harm. Note for design § Launch flow if reconcile touches it."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-12"
+status = "verified"
+severity = "major"
+title = "Expected PHASE-08 EX-1 operator host check recorded; observed it deferred by the user"
+detail = """
+phase-08.toml progress note 2026-12-14. Procedure: design § Live checks / IDE-005.
+"""
+disposition = "tolerated"
+response = "User, 2026-12-14: 'kick the VH down the road, i'll thrash it later'. PHASE-08 stays in_progress; § Durability's survival claim (Orrery restart) and DEC-013's fallback trigger remain unverified until VH-1 runs. Close cannot mark PHASE-08 complete until then."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "tolerated"
+response = "User, 2026-12-14: 'kick the VH down the road, i'll thrash it later'. PHASE-08 stays in_progress; § Durability's survival claim (Orrery restart) and DEC-013's fallback trigger remain unverified until VH-1 runs. Close cannot mark PHASE-08 complete until then."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-13"
+status = "verified"
+severity = "nit"
+title = "Expected a complete source-delta registry; observed conformance incomplete (PHASE-07 has no row) and nix-config phases outside it"
+detail = """
+`doctrine slice conformance 1`: incomplete — completed phase PHASE-07 has no recorded source-delta row.
+"""
+disposition = "tolerated"
+response = "PHASE-07 was cut by DEC-021 and has no code. PHASE-04..06 code is in nix-config, which the zmux registry cannot track; this audit read those commits directly (d20f5088, 88a9617c, c9ff1cb1, 058ba851, a2d0cb92, dc844a33) and ran the --against range for zmux."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "tolerated"
+response = "PHASE-07 was cut by DEC-021 and has no code. PHASE-04..06 code is in nix-config, which the zmux registry cannot track; this audit read those commits directly (d20f5088, 88a9617c, c9ff1cb1, 058ba851, a2d0cb92, dc844a33) and ran the --against range for zmux."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+# Findings are append-only `[[finding]]` tables, added by `review raise`.
+# Empty here at creation — a fresh review is Active, awaiting the raiser.
