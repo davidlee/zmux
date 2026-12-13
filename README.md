@@ -231,9 +231,10 @@ touches it lives with the tool it belongs to, in the operator's config repos:
 | the zmux input | [`flakes/flake.nix`][nix-flake] |
 | the overlay, applied | [`flakes/hosts.nix`][nix-hosts] |
 | zp, installed | [`flakes/features/terminal.nix`][nix-terminal] |
-| `zx`, `active-projects`, `claude`, `codex` | [`.config/zsh/functions.zsh`][zsh-functions] |
+| `zx`, `active-projects`, `claude`, `codex`, `hcom` | [`.config/zsh/functions.zsh`][zsh-functions] |
 | `jcl`, `jcx`, `jpi`, `jsh` | `shorthand` in `flakes/dev-envs/flake.nix` |
 | Emacs | [`apps/dl-zmx.el`][emacs-zmx] |
+| hcom, `hcom-env`, `hcom-run` | [`flakes/agents/`][nix-agents], installed by [`flakes/features/terminal.nix`][nix-terminal] |
 | the wrapper in jails | `commonPkgs` in [`flakes/agents/jailed-agents.nix`][nix-jails] |
 | pi-zmx | [a fork][pi-zmx-fork] of [`@deevus/pi-zmx`][pi-zmx], pinned in pi's [host][pi-host] and [jail][pi-jail] `settings.json` |
 | `blocked` for pi | [`harness/pi/zmx-state.ts`](harness/pi/zmx-state.ts), here, pinned the same way |
@@ -275,6 +276,21 @@ touches it lives with the tool it belongs to, in the operator's config repos:
   handle leaves the session alone and exits 0, a malformed one exits 2. One window is
   accepted: a launch that takes no lock, a human's, can create NAME between the check and
   the kill.
+- **hcom** gives agents in one project a shared mailbox, so they can message, wake and
+  open each other. `claude` and `codex` set `ZMX_NEW_RUNNER=hcom-run`, so an
+  interactive one runs as `hcom TOOL --run-here --go -- ARGS` in its session. The
+  mailbox is `${XDG_STATE_HOME:-~/.local/state}/hcom/<project>/.hcom`, named by
+  `hcom-env` from the session's `project` label, or from `zmx-new --identity` when the
+  session has none. Its tag is the identifier, the session name up to its last dot, so
+  `@<identifier>-` reaches a worktree's agents and a broadcast reaches the project.
+  `hcom-env --ensure` creates the mailbox, makes a zmux preset hcom's active terminal,
+  and warns on stderr when the session is not in a WM-independent scope. Through the
+  preset, hcom opens a peer with `zmx-new --detach` and closes it with `zmx-new --close`,
+  so peers are ordinary numbered sessions. Outside a session, or when no mailbox can be
+  named, `hcom-run` runs the tool without hcom and says so in one line. Inside a
+  session, a bare `hcom` uses the session's mailbox. hcom is built from source,
+  pinned, with self-update off. It runs on the host only: jailed agents don't join it
+  (DEC-021).
 - **Emacs** composes the name and nothing else. Its terminals are numbered sessions.
 - **Jails** built by `~/flakes` all carry the wrapper, whatever the project's
   `dev-tools` holds. A jail's sessions die with the jail and have no scope. They are
@@ -381,6 +397,7 @@ doctrine backlog list       # open work
 [pi-host]: https://github.com/davidlee/nix-config/blob/main/.pi/agent/settings.json
 [pi-jail]: https://github.com/davidlee/nix-config/blob/main/.local/share/jail.nix/home/agent/.pi/agent/settings.json
 [nix-terminal]: https://github.com/davidlee/nix-config/blob/main/flakes/features/terminal.nix
+[nix-agents]: https://github.com/davidlee/nix-config/tree/main/flakes/agents
 [nix-jails]: https://github.com/davidlee/nix-config/blob/main/flakes/agents/jailed-agents.nix
 [nix-relay]: https://github.com/davidlee/nix-config/blob/main/flakes/agents/zmx-state-relay.nix
 [zsh-functions]: https://github.com/davidlee/nix-config/blob/main/.config/zsh/functions.zsh
