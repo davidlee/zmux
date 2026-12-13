@@ -6,7 +6,9 @@
 # that a session would harm runs directly. A session swallows the command's exit
 # status, and loses the output of one that exits at once, so a wrong guess errs
 # towards running directly, which is what the caller would have got without this
-# script.
+# script. A command someone stays to talk to gets ZMX_NEW_RUNNER, a word-split
+# argv prefix, both in its new session and, inside a session already, in place
+# of this script.
 #
 # The name says where the session belongs. The project is the repository, so
 # every worktree of a repo shares one `project` label; the identifier adds the
@@ -34,12 +36,13 @@ is_one_shot() {
   return 1
 }
 
-# Already in a session, nested attach does nothing, and silently. Without a
-# terminal there is nobody to attach.
-runs_directly() {
-  [ -n "${ZMX_SESSION:-}" ] || [ ! -t 0 ] || [ ! -t 1 ] && return 0
+# Someone is staying to talk to an argv when there is a terminal on both ends
+# and it is not one-shot. Being in a session is another question, asked later,
+# and only chooses between exec and attach.
+is_interactive() {
+  [ -t 0 ] && [ -t 1 ] || return 1
   shift
-  is_one_shot "$@"
+  ! is_one_shot "$@"
 }
 
 # The nearest directory that is a project, by active-projects' markers, or the
@@ -193,8 +196,21 @@ if [ "${1-}" = --identity ]; then
   exit 0
 fi
 
-if [ $# -gt 0 ] && runs_directly "$@"; then
+# A one-shot, or a run with no terminal, is what the caller would have got
+# without this script: no runner, and no zmx call.
+if [ $# -gt 0 ] && ! is_interactive "$@"; then
   exec "$@"
+fi
+
+# The runner is data, an argv prefix word-split on purpose, and only an
+# interactive command sees it. Inside a session it runs in place of this
+# script, because zmx can't nest.
+if [ $# -gt 0 ]; then
+  # shellcheck disable=SC2086 # the runner is argv in a variable; the split is the point
+  set -- ${ZMX_NEW_RUNNER:-} "$@"
+  if [ -n "${ZMX_SESSION:-}" ]; then
+    exec "$@"
+  fi
 fi
 
 identity

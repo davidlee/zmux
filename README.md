@@ -262,6 +262,10 @@ touches it lives with the tool it belongs to, in the operator's config repos:
   once, so it errs towards running directly. That leaves
   `claude "a prompt"` and `codex resume` outside a session. `command claude` skips it.
   With no command inside a session it refuses: zmx can't nest a shell session.
+  `ZMX_NEW_RUNNER` adds an argv prefix, word-split like `ZMX_LAUNCHER`, to an
+  interactive command only, inside a session too (it then runs directly, with no new
+  session); a one-shot or non-terminal command, and a shell session, never see it.
+  Unset or empty means none.
 - **Emacs** composes the name and nothing else. Its terminals are numbered sessions.
 - **Jails** built by `~/flakes` all carry the wrapper, whatever the project's
   `dev-tools` holds. A jail's sessions die with the jail and have no scope. They are

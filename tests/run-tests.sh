@@ -45,7 +45,7 @@ setup() {
     SD_STUB_SEQ=$work/sd-seq \
     SD_STUB_LOG=$work/sd-argv \
     HARNESS_STUB_LOG=$work/harness-argv
-  unset ZMX_RAW ZMX_LAUNCHER ZMX_SESSION ZMX_STUB_RUN_EXIT ZMX_STUB_RUN_HOLD ZMX_STUB_WAIT_EXIT ZMX_STUB_SET_FAIL SD_STUB_FAIL HARNESS_STUB_EXIT
+  unset ZMX_RAW ZMX_LAUNCHER ZMX_SESSION ZMX_NEW_RUNNER ZMX_STUB_RUN_EXIT ZMX_STUB_RUN_HOLD ZMX_STUB_WAIT_EXIT ZMX_STUB_SET_FAIL SD_STUB_FAIL HARNESS_STUB_EXIT
   install -m 0755 "$here/stubs/zmx" "$work/bin/zmx-stub" || return 1
   install -m 0755 "$here/stubs/systemd-run" "$work/bin/systemd-run" || return 1
   sed "s|@zmx@|$work/bin/zmx-stub|" "$wrapper_src" > "$work/bin/zmx" || return 1
@@ -71,7 +71,8 @@ launcher_argv() {
 }
 # `script` runs its command through $SHELL, which may be a login-refusing shell
 # (nologin in a sandbox); the fixture's world needs only sh.
-new_on_a_tty() { SHELL=$(command -v sh) script -qefc "$(launcher_argv "$@")" /dev/null > /dev/null; }
+on_a_tty() { SHELL=$(command -v sh) script -qefc "$1" /dev/null > /dev/null; }
+new_on_a_tty() { on_a_tty "$(launcher_argv "$@")"; }
 new_off_a_tty() {
   (cd "$1" && shift && PATH=$work/bare HOME=$work/home \
     GIT_CEILING_DIRECTORIES=$work "$work/bin/zmx-new" "$@")
@@ -691,6 +692,83 @@ new_keeps_the_status_of_a_direct_run() {
   assert_status "$status" 7
 }
 
+# --- zmx-new: the runner (ZMX_NEW_RUNNER) ---
+
+# An argv prefix, word-split on purpose: the runner's two words prove the split,
+# and the caller's argv follows them.
+new_runner_precedes_an_interactive_argv() {
+  ZMX_NEW_RUNNER="$work/bin/harness --runner" new_on_a_tty "$(project_dir zmux .git)" "$work/bin/harness" --resume 'two words'
+  assert_attached attach --labels 'project=zmux id=1' zmux.1 "$work/bin/harness" --runner "$work/bin/harness" --resume 'two words'
+}
+
+# Inside a session an interactive argv runs directly, with the runner prefix and
+# not a single zmx call.
+new_runner_runs_directly_in_a_session() {
+  ZMX_SESSION=zmux.1 ZMX_NEW_RUNNER="$work/bin/harness --runner" new_on_a_tty "$(project_dir zmux .git)" "$work/bin/harness" --resume
+  assert_ran_directly --runner "$work/bin/harness" --resume
+}
+
+# A one-shot argv runs directly, with no runner and no zmx call, inside a
+# session or out: the runner is decided after the one-shot question.
+new_runner_leaves_a_one_shot_argv_alone() {
+  local arg dir session
+  dir=$(project_dir zmux .git)
+  for session in '' zmux.1; do
+    for arg in exec -p --help --version; do
+      rm -f -- "$HARNESS_STUB_LOG"/*
+      ZMX_SESSION=$session ZMX_NEW_RUNNER="$work/bin/harness --runner" new_on_a_tty "$dir" "$work/bin/harness" "$arg"
+      assert_ran_directly "$arg"
+    done
+  done
+}
+
+new_runner_leaves_a_non_terminal_argv_alone() {
+  local dir session
+  dir=$(project_dir zmux .git)
+  for session in '' zmux.1; do
+    rm -f -- "$HARNESS_STUB_LOG"/*
+    ZMX_SESSION=$session ZMX_NEW_RUNNER="$work/bin/harness --runner" new_off_a_tty "$dir" "$work/bin/harness" --resume
+    assert_ran_directly --resume
+  done
+}
+
+# A terminal on one end is not enough: stdin or stdout alone off it runs the
+# argv directly, with no runner.
+new_runner_needs_a_terminal_on_both_ends() {
+  local dir redirect
+  dir=$(project_dir zmux .git)
+  for redirect in '< /dev/null' '> /dev/null'; do
+    rm -f -- "$HARNESS_STUB_LOG"/*
+    ZMX_NEW_RUNNER="$work/bin/harness --runner" \
+      on_a_tty "$(launcher_argv "$dir" "$work/bin/harness" --resume) $redirect"
+    assert_ran_directly --resume
+  done
+}
+
+new_runner_leaves_a_shell_session_alone() {
+  ZMX_NEW_RUNNER="$work/bin/harness --runner" new_off_a_tty "$(project_dir zmux .git)"
+  assert_attached attach --labels 'project=zmux id=1' zmux.1
+}
+
+new_runner_leaves_the_shell_session_error_alone() {
+  local status=0
+  ZMX_SESSION=zmux.1 ZMX_NEW_RUNNER="$work/bin/harness --runner" new_off_a_tty "$(project_dir zmux .git)" 2> "$tmp/err" || status=$?
+  assert_status "$status" 1
+  assert_stderr 'already in session zmux.1'
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
+# Set but empty is no runner: an interactive argv attaches exactly as today.
+new_empty_runner_attaches_an_interactive_argv() {
+  ZMX_NEW_RUNNER='' new_on_a_tty "$(project_dir zmux .git)" "$work/bin/harness" --resume
+  assert_attached attach --labels 'project=zmux id=1' zmux.1 "$work/bin/harness" --resume
+}
+
+new_empty_runner_runs_directly_in_a_session() {
+  ZMX_SESSION=zmux.1 ZMX_NEW_RUNNER='' new_on_a_tty "$(project_dir zmux .git)" "$work/bin/harness" --resume
+  assert_ran_directly --resume
+}
+
 # --- zmx-new: project identity through git --------------------------------
 
 new_identity_in_a_repository() {
@@ -988,6 +1066,15 @@ run_case new-no-terminal new_runs_directly_without_a_terminal
 run_case new-subcommand new_runs_a_subcommand_directly
 run_case new-one-shot new_runs_a_one_shot_flag_directly
 run_case new-direct-status new_keeps_the_status_of_a_direct_run
+run_case new-runner-attach new_runner_precedes_an_interactive_argv
+run_case new-runner-in-session new_runner_runs_directly_in_a_session
+run_case new-runner-one-shot new_runner_leaves_a_one_shot_argv_alone
+run_case new-runner-no-terminal new_runner_leaves_a_non_terminal_argv_alone
+run_case new-runner-one-end new_runner_needs_a_terminal_on_both_ends
+run_case new-runner-no-command new_runner_leaves_a_shell_session_alone
+run_case new-runner-shell-in-session new_runner_leaves_the_shell_session_error_alone
+run_case new-runner-empty new_empty_runner_attaches_an_interactive_argv
+run_case new-runner-empty-in-session new_empty_runner_runs_directly_in_a_session
 run_case new-identity new_identity_in_a_repository
 run_case new-identity-subdir new_identity_from_a_subdirectory
 run_case new-identity-worktree new_identity_in_a_worktree
