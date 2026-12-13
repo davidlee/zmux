@@ -171,6 +171,21 @@ source/behaviour; EX-6 (Claude replies + state in a real jail) needs real
 credentials → user gate. If EX-4 fails (jail.nix cannot do runtime
 `--unshare-pid`): interrupt, /consult (IDE-007's route).
 
+*C6 outcome (2026-12-13): nix-config a2d0cb92, phase `blocked` on EX-5.*
+Code + tests landed inert (no shorthand enrols; scratch via
+`DEV_ENVS_HCOM_SCRATCH=1 --impure`). EX-1/7/8 fake-bwrap cases green, 17/17
+mutants killed; EX-2 drvPaths identical; EX-3/EX-4 pass in a real bwrap
+(`agents/hcom-jail-test`: enrolled shares host pid ns, keeps user ns,
+config.toml read-only; non-enrolled gets its own pid ns). EX-5 FAILED: hcom
+0.7.31 trusts much more of HCOM_DIR than config.toml (`env`, `integrations/`,
+`.tmp/launch`, hcom.db resume rows, …), a host rename detaches the ro-binds
+(probed), and hcom's unauthenticated 127.0.0.1 PTY inject server is reachable
+from any network-on jail. Leg B cannot start PHASE-07 until the user rules
+(/consult: invert the bind design to a private HCOM_DIR + shared db dir, give
+enrolled jails their own netns, upstream auth, or drop jailed enrolment;
+IDE-007). The inject-server exposure also bears on PHASE-05's host rollout
+(home-switch puts host agents under hcom). EX-6 untouched.
+
 **PHASE-07.** Needs the user's nix-config push and dev-envs re-lock, or
 live checks built with `--override-input agents path:/home/david/flakes/agents`.
 pox is cuttable: if it drags, cut, record, backlog.
