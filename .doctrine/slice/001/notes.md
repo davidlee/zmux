@@ -127,3 +127,5 @@ Preflight, 2026-12-13 (seat that sketched orchestration.md). Charters point here
 
 ## Autonomy log
 <!-- one line per envelope decision: phase · what · why · decided|deferred|escalated -->
+- PHASE-04 · hcom injected via ~/flakes/overlays/agents.nix (agentsOverlay composed + hcom), not inside agentsOverlay, which carries the agent CLIs · either satisfies EX-2; keeps host-only packages apart · decided
+- PHASE-04 · source build fails beyond the hash fix (aws-lc-sys: `AWS_LC_SYS_USE_SYSTEM=1 requires a system-installed AWS-LC`); parked, phase blocked, draft (hcom.nix with real src/cargo hashes, packages.hcom, overlay) left uncommitted in ~/flakes; terminal.nix not yet edited · EX-3 + charter: no debugging loop, user's call (fix aws-lc-sys or wheel + autoPatchelfHook) · escalated

@@ -65,6 +65,15 @@ hash on the host (`nix build ~/flakes/agents#hcom`). Failure mode: build
 errors beyond a hash fix → stop, escalate to the user (fallback: wheel +
 autoPatchelfHook). Overlay wiring (EX-2) touches `~/flakes/overlays/agents.nix`
 or `agentsOverlay`. VH-1 (switch, `uv tool uninstall`) is the user's.
+*C1 outcome (2026-12-13): parked, phase `blocked`.* Hashes resolve (src
+`sha256-l4BM…`, cargo `sha256-L7Ca…`), then aws-lc-sys's build script
+panics: `AWS_LC_SYS_USE_SYSTEM=1 requires a system-installed AWS-LC`. The
+user takes it over. Draft is uncommitted in `~/flakes` (`agents/hcom.nix`,
+`agents/flake.nix` packages.hcom, `overlays/agents.nix` composes
+agentsOverlay + hcom); `features/terminal.nix` not yet edited. PHASE-05
+EN-2 waits on this; C2–C4 (zmux) do not. The agents input of the top flake
+is locked from GitHub: host evaluation sees agents edits only through the
+justfile's `tree_override` (gate, switch), never the plain lock.
 
 **PHASE-09 + PHASE-01.** Wrapper token form first (EX-1: drop the derived
 key when the caller gives it). Then identity: scratch git repositories in the
