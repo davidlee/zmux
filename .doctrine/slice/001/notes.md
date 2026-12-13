@@ -102,7 +102,7 @@ probe:
 
 ## Harvest
 <!-- single-copy: updated in place each harvest; ids only, never restated content -->
-fresh-as-of: 2026-12-14 · audit RV-004 concluded; PHASE-05 completed; PHASE-08 VA-1 done, VH-1 deferred by user · 53748ed
+fresh-as-of: 2026-12-14 · close; reconcile 6ec59bd; PHASE-08 VH-1 carried to IDE-008
 
 ### Produced
 - PHASE-09, 01, 02, 03 (zmux abb96b6, 83515f7, 5f34e23, 64696dc; F-1 raiser re-check 3703f01); shipped
@@ -115,7 +115,7 @@ fresh-as-of: 2026-12-14 · audit RV-004 concluded; PHASE-05 completed; PHASE-08 
 - orchestration.md — leg A charters C1-C8 outcomes
 - PHASE-08 VA-1 records sweep (1c1d446, c7d2ea9): README hcom entry; DEC-014..021 amended; IDE-005 resolved·promoted
 - PHASE-05 VH-2 passed 2026-12-14 (peer own scope, preset via terminal.active); PHASE-05 completed
-- RV-004 reconciliation audit, concluded
+- RV-004 reconciliation audit, concluded; reconcile 6ec59bd (design.md, DEC-021, flake.nix selector)
 
 ### Learned
 - mem.fact.zmux.hcom-strips-hcom-terminal — preset via terminal.active, not the env var
@@ -123,13 +123,12 @@ fresh-as-of: 2026-12-14 · audit RV-004 concluded; PHASE-05 completed; PHASE-08 
 - mem.pattern.zmux.probing-hcom — scratch setup and traps for hcom probes
 
 ### Open
-- DEC-021 — jailed agents leave hcom; supersedes DEC-017/018/020; DEC-019 now host-only (reconcile)
-- QUE-001 — messaging layer for jailed agents (IDE-008)
-- RSK-001 — accepted by user 2026-12-14 (resolved·accepted); DEC-021 + design wording owed (RV-004 F-5)
-- PHASE-08 VH-1 — operator host check deferred by user 2026-12-14; PHASE-08 stays in_progress (RV-004 F-12)
-- RV-004 brief — design wording F-1..F-5 for /reconcile; follow-ups IMP-015, IMP-016, CHR-005, IMP-017
-- design.md wording for reconcile: launch handle / Verification same-argv sentences; § Names and labels "folded and sanitised"; § Mailbox identity step 4 + inq-preset (terminal.active); --detach check-to-kill window (m4) and orphan races (m3); EX-2 overlay wording; flakes/agents/flake.nix:12 comment
+- IDE-008 — carries PHASE-08 VH-1 (operator host check, not run): § Durability WM-restart survival and exactly-once delivery unverified; QUE-001 rides it
+- RSK-001 — accepted 2026-12-14; mitigation IMP-013, CHR-004
+- follow-ups: IMP-015 hcom() fails closed; IMP-016 wire hcom checks into flakes tests; CHR-005 nix-config stale jail comments + scratch copy; IMP-017 no `just gate`
+- from the run: ISS-005, ISS-006, IMP-012, IMP-014
 - peers misread hcom reply rules (--intent ack without --reply-to) — shared-skill follow-up named in design § Jails security row
+- design run locked at rev 85; design.md edited post-lock by reconcile (6ec59bd)
 
 ## Implementation run
 

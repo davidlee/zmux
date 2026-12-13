@@ -23,3 +23,20 @@ Candidates:
 
 Rejected already: hcom relay devices as-is (IDE-007). The relay runs launch, config_set and
 term_inject for any PSK holder, with no receiver-side allow-list.
+
+## Carried from SL-001: operator host check (PHASE-08 VH-1)
+
+Moved here by the user at SL-001 close (2026-12-14). Not yet run, so these are
+unverified: SL-001 design § Durability (hcom delivery survives a WM restart)
+and exactly-once delivery; DEC-013's fallback trigger.
+
+Procedure (SL-001 design § Live checks; IDE-005): scratch `ZMX_DIR` and
+`HCOM_DIR`; start `claude` and `codex` from the host launchers (Codex with the
+real `CODEX_HOME`); record each zmx, hcom PTY and harness PID, start time and
+cgroup with its hcom identity; detach the terminal clients; from a peer outside
+the WM scope send distinct messages before, during and after an Orrery restart
+(`(orrery:stop)` with River's init loop: Orrery's PID changes, River's does
+not). Pass: a running turn continues, an idle recipient wakes, every message is
+delivered once (none lost or duplicated; one delivery after the restart is not
+enough), Codex wakes; then reattach to the original sessions. On failure,
+/consult (DEC-013 fallback).
