@@ -1,0 +1,29 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 21
+slug = "jailed-agents-do-not-join-hcom-in-sl-001-hcom-runs-on-the-host-only"
+title = "Jailed agents do not join hcom in SL-001; hcom runs on the host only"
+record_kind = "decision"
+status = "accepted"
+created = "2026-12-13"
+updated = "2026-12-13"
+tags = []
+
+[facet]
+context      = "SL-001 PHASE-06 gate EX-5 failed: host-side hcom acts on much more in HCOM_DIR than the two read-only config files (env passthrough, integrations/, .tmp/launch scripts, hcom.db launch fields), and hcom config set's atomic rename detaches the read-only bind. hcom's relay is a remote-administration channel (launch, config_set, term_inject handled with no receiver allow-list), so a relayed jail is no safer. hcom's threat model trusts every agent; jails exist because agents are not fully trusted. Record: .doctrine/slice/001/trust-review-phase-06.md."
+choice       = "SL-001 drops objective 7 (jailed agents). hcom runs on the host only: host launchers (hcom-run) and the peers they open. Jails stay exactly as before SL-001, --unshare-pid included, and get no hcom closure, HCOM_DIR bind or enrolment. PHASE-06's enrolment code is removed; PHASE-07 is cut; PHASE-08's operator check drops the jailed agent."
+alternatives = ["(a) private in-jail HCOM_DIR with a shared db dir: db launch fields still reach the host", "(b) upstream hcom safety controls: nothing changes until they land (CHR-004 raises them)", "(d1) hcom relay devices as-is (IDE-007): gives a jail remote control of the host", "(d2) a messages-only bridge, or our own mailbox: deferred to research (IDE-008, QUE-001)"]
+rationale    = "The only option that closes EX-5 and the shared-pid-namespace signalling finding now and lets SL-001 finish. It commits to nothing further: whether jails should message through an hcom bridge, our own mailbox, or another tool is open research."
+consequences = ["Jailed agents cannot message other agents until QUE-001 is answered.", "DEC-017, DEC-018 and DEC-020 are superseded; DEC-019's 'shared by host and jails' now means host only (reconcile).", "The inject-port exposure (any network-on jail can type into host hcom agents over loopback) is not closed by this decision: RSK-001, IMP-013. The user decides at the home-switch.", "design.md § Jails, slice objective 7 and plan PHASE-06..08 are revised."]
+decided_by   = "user"
+decided_on   = "2026-12-13"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = ["SL-001 PHASE-06 EX-5 (failed)", "trust-review-phase-06.md"]
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = ["DEC-017", "DEC-018", "DEC-020"]   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)

@@ -15,3 +15,8 @@ route back to a private namespace.
 Unknowns: how hcom's relay transports messages (network, broker, auth); whether DEC-014's
 one-mailbox-per-project holds across devices; ADR-001 (zmux holds no relay) puts any relay
 outside zmux.
+
+**2026-12-13 finding (SL-001 PHASE-06):** the relay as-is is a remote-administration channel,
+not a mailbox bridge. Any PSK holder can launch, kill, resume, config_set and term_inject on a
+peer; there is no receiver-side allow-list (hcom v0.7.31 src/relay/control.rs:466-480, :597).
+Superseded as a route by IDE-008 (research), unless CHR-004 lands upstream. See `.doctrine/slice/001/trust-review-phase-06.md` § Relay study.
