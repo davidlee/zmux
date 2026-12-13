@@ -1,0 +1,33 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 20
+slug = "jail-mailbox-from-session-labels"
+title = "Jail launchers derive the hcom mailbox from session labels on the host"
+record_kind = "decision"
+status = "accepted"
+created = "2026-12-13"
+updated = "2026-12-13"
+tags = []
+
+[facet]                         # every field typed; seeded empty (captured later)
+context = "Nix jails mount the project at /workspace/<basename> and see only declared workspace deps, so a worktree's git common dir may be invisible inside; DEC-014's worktree-aware project resolution would then give a different project and mailbox. jcl is zmx-new -> jcl-direct (host) -> bwrap, so the session and its project/id labels exist on the host before the jail starts."
+choice = "The HCOM_DIR/HCOM_TAG derivation from DEC-015's hcom-run is a separate small host command (working name hcom-env) that reads the session's name (ZMX_SESSION, whose identifier part carries the worktree, DEC-014) and labels and prints both values. Section 3 of the design fixes its rule for unlabelled and legacy-labelled sessions. hcom-run uses it on the host. For a jail shorthand it is the ZMX_NEW_RUNNER itself (`hcom-env --ensure --enrol --`), so it runs only on zmx-new's interactive path and execs the jail launcher with the values and an enrol signal; the launcher sets HCOM_DIR and HCOM_TAG in the jail, binds HCOM_DIR at its host path (config.toml ro, DEC-018), and runs plain `hcom <harness>` inside. Nothing inside a jail derives the mailbox."
+alternatives = ["Dev-env evaluation computes them with --impure (duplicates DEC-014 in nix; fixed per eval; no session labels at eval time)", "hcom-run inside the jail (wrong for worktrees; sees /workspace paths)"]
+rationale = "The session's name and labels stay the single source of the project identity; derivation runs where git and the labels are visible; one implementation serves host and jail."
+consequences = ["Refines DEC-015: hcom-run's derivation moves into hcom-env, which both host and jail launchers call.", "hcom inside the jail records /workspace/<basename> as the agent's directory; host-side features keyed on directory see that path.", "--impure keeps only the job of switching the hcom jail option on for a scratch variant."]
+decided_by = "user"
+decided_on = "2026-12-13"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = []
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = []   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)
+
+[[relation]]
+label = "shapes"
+target = "SL-001"

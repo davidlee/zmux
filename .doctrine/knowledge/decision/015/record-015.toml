@@ -1,0 +1,33 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 15
+slug = "zmx-new-runner-and-detach"
+title = "zmx-new takes a runner from ZMX_NEW_RUNNER and can create without attaching"
+record_kind = "decision"
+status = "accepted"
+created = "2026-12-13"
+updated = "2026-12-13"
+tags = []
+
+[facet]                         # every field typed; seeded empty (captured later)
+context = "Host launchers need the harness run through hcom on the interactive path only; the hcom preset needs a session created without a TTY and its name printed. DEC-014 puts project, identifier and name derivation in zmx-new."
+choice = 'ZMX_NEW_RUNNER is an argv prefix, word-split on purpose like ZMX_LAUNCHER. One classification decides "interactive": stdin and stdout are TTYs and the argv is not one-shot. Interactive outside a session: zmx attach <name> $ZMX_NEW_RUNNER <argv>. Interactive inside a session (ZMX_SESSION set): exec $ZMX_NEW_RUNNER <argv> (no nested session). Anything else runs directly, as before. zmx-new --detach CMD creates the session without attaching. zmx-new names no integration. The hcom shim (hcom-run TOOL ARGS, nix-config) runs inside the session, derives HCOM_DIR from the project label and HCOM_TAG from the identifier, sets HCOM_TERMINAL=zmux, and execs hcom TOOL --run-here --go -- ARGS. The preset open is zmx-new --detach bash {script}; --detach runs env ZMX_NEW_LAUNCH=<nonce> CMD (nonce: its PID and nanosecond time) so its argv is unique, proves creation by the cmd of the session equalling exactly that, then prints an instance handle NAME@PID-CREATED (the pid and created that zmx list reports; unchanged by a joining client, different for any later session of that name, EVD-019), which hcom passes back as {id}. The preset close is zmx-new --close {id}, which kills NAME only while its pid and created still match. Limit: zmx kill acts by name, so a lock-free launch that creates NAME between that check and the kill (one zmx list round trip) is killed; accepted. (Amended 2026-12-13 via inq-in-session: runner applies in-session too. Amended 2026-12-13 in design review (RV-002 F-1): close by instance handle, not by name.)'
+alternatives = ["A --runner flag (zmx-new must parse its own options ahead of harness argv)", "No seam: the shim re-implements classification and naming"]
+rationale = "One home for classification, naming and labels; argv passes through untouched; follows the ZMX_LAUNCHER precedent; ADR-003 kept (no integration named in zmx-new or the wrapper)."
+consequences = ["Preset sessions use ordinary <identifier>.<n> numbering, not hcom-<uuid>.", 'claude() becomes ZMX_NEW_RUNNER=hcom-run zmx-new claude "$@"; codex() likewise, keeping --no-daemon for the TUI.', "New stub tests in tests/run-tests.sh for runner application, --detach and --close (including name reuse)."]
+decided_by = "user"
+decided_on = "2026-12-13"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = []
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = []   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)
+
+[[relation]]
+label = "shapes"
+target = "SL-001"

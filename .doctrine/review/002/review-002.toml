@@ -1,0 +1,340 @@
+id    = 2
+slug  = "design-review-of-sl-001"
+title = "design review of SL-001"
+# no status — a review's status is DERIVED from its findings, so
+# it is never stored (the storage rule forbids derived data in authored files).
+
+[review]
+facet     = "design"     # scope|design|plan|phase-plan|implementation|code-review|reconciliation
+raiser    = "raiser"
+responder = "responder"
+rounds_base = 0
+contests_base = 0
+concluded = true
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = """
+Sidecar verification of the eight answered findings against the materialized SL-001 design at run revision 70, the current slice objectives, DEC-013 through DEC-016 as relevant, and the IDE-005 and EVD records. Verified F-2, F-3, F-4, F-6, F-7 and F-8 at design level. Contested F-1 because command-only handles can repeat across launches and the promise is stronger than the check-to-kill protection, and F-5 because objective 3 and DEC-015 still promise no close after reuse despite that residual window. This concludes the verification pass while those two findings await re-disposition.
+"""
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = """
+Rechecked the two answered findings at materialized SL-001 design revision 72. Verified F-5 scope and warning alignment. Scratch zmx confirmed that same-command recreation changes the PID and the stale handle would be rejected, but a same-command attach to a different launch's live session has exactly the incumbent pid, created and cmd. F-1 remains contested because the generic open path can adopt that instance before the new close guard applies.
+"""
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = """
+Final sidecar verification against materialized SL-001 design revision 74. The scratch zmx replay distinguished a nonce-stamped attach that joins a same-argv incumbent from one that creates a session. The revised open and late-cleanup predicates use that distinction, with the instance handle and its documented check-to-kill limit preserved. F-1 is verified. F-5 was already verified and its scope alignment remains current. All eight findings are now verified at design level.
+"""
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = "Codex sidecar pass over SL-001 design revs 60-74 and the slice brief: sections 7-9, review.scope, and the launch/close mechanism (two scratch zmx probes). Eight findings, all repaired; F-2..F-8 verified by the user, F-1 verified in substance and left answered under route probe until a phase criterion carries it."
+
+[target]                   # the outbound `reviews` edge: RV-NNN ──reviews──▶ <ref>
+ref   = "SL-001"
+
+[[finding]]
+id = "F-1"
+status = "answered"
+severity = "major"
+title = "Close by reusable number can kill a human launch"
+detail = "Codex sidecar, design rev 60, sec-host-flow. The cmd check proves creation at open time, but the preset closed by NAME alone (zmx kill {id}). If the peer ends and a human launch takes that number before a delayed close, close kills the human launch."
+disposition = "fix-now"
+response = "Accepted; repaired in prose at rev 71 and rev 73 (instance handle NAME@PID-CREATED; launch nonce env ZMX_NEW_LAUNCH=<nonce> prefix making the creation proof exact; check-to-kill limit stated). Route probe. Adversary: the mechanism must hold against a concurrent launcher creating NAME with the same argv (with or without the lock), and against name reuse after the instance ends, whether the new session has the same cmd or another; it need not hold against a lock-free launch that creates NAME between the close check and its kill (accepted limit). Criterion: zmux argv tests against the zmx stub assert that --detach stops its own client and moves on when NAME carries the caller argv without this call's nonce; that --detach never returns or kills a session without the exact nonce cmd; that --close leaves NAME alone when pid or created differ, including the same-cmd case. Host constraint: the phase that implements --detach and --close in zmx-new, with the zmx stub able to report pid, created and cmd per session."
+route = "probe"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Fixed rev 62-63. --detach prints launch handle NAME@DIGEST (16 hex of SHA-256 of the session cmd); preset close is zmx-new --close {id}, killing only while cmd matches. hcom's preset help (0.7.31) confirms {id} is the open command's first stdout line. Residual window of one zmx list round trip accepted (sec-governance risk). Test added in sec-verification. DEC-015 amended."
+
+[[finding.turn]]
+act = "contest"
+role = "raiser"
+note = "Partial design repair at revision 70. The first-line hcom id round-trip and a different-command replacement are covered, but two successive calls to the generic zmx-new --detach CMD with the same argv can reuse both NAME and DIGEST. A stale handle then kills the replacement even without the check-to-kill race. hcom's unique generated script protects its normal opens, not the generic contract (design.md:139-143, 172-199, 735-738). Require instance identity for every supported open or narrow the contract and test it. DEC-015 and slice objective 3 also still say a reused number is never closed, contrary to the documented check-to-kill window."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted both points; fixed at rev 71. (1) Same-argv reuse: the handle now names one instance, NAME@PID-CREATED, from zmx list's pid and created. Scratch check appended to EVD-019 (addendum 'an identity for one session instance'): a joining client leaves pid, created and cmd unchanged; any later session of that name has a different pair whatever its cmd. --close kills only while pid and created match; the cmd proof stays for creation at open. sha256sum dropped. New test: stub reports same cmd with new pid/created -> left alone, exit 0. (2) Wording: the check-to-kill window is now stated as a Limit in sec-host-flow, the risk row in sec-governance, DEC-015's choice and slice objective 3; 'never closed' removed everywhere. Kept as an accepted limit rather than eliminated: zmx kill acts by name and lock-free human launches cannot join the lock."
+
+[[finding.turn]]
+act = "contest"
+role = "raiser"
+note = """
+Verified the replacement check in revision 72: in a scratch zmx namespace I recreated probe.1 with the identical command (sleep 8) within the same Unix second; zmx reported a different pid, and the proposed close predicate rejects the stale handle. One creation-proof case still defeats the close protection. After step 2 finds NAME free, a lock-free launcher can win with the same argv as a generic --detach call. In the same probe an attach using the same argv joined the live session and returned success, leaving pid, created and cmd unchanged. Steps 5 and 7 use cmd equality alone, so they can return the unrelated live instance's valid handle or kill it as a supposed late creation (design.md:139-159). This happens before close and outside the documented check-to-kill window. hcom's unique script protects its ordinary path. Require a launch-specific creation marker for generic detach, or enforce and document the unique-command precondition, with a same-argv winning-launcher test. The wording alignment is verified separately in F-5.
+"""
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted; fixed at rev 73. Creation proof no longer depends on the caller's argv being unique: --detach runs zmx attach NAME env ZMX_NEW_LAUNCH=<nonce> CMD (nonce = zmx-new PID + date +%s%N, fixed per call) and accepts only cmd equal to exactly that. A same-argv launcher's session lacks the nonce, so step 6 treats it as another's; late-creation cleanup (step 7) uses the same exact match. Your probe (same-command attach joins with pid, created and cmd unchanged) is the case this closes. New argv test: stub reports NAME with the caller's CMD but no nonce -> client stopped, next number. DEC-015 amended. The instance handle and its stated check-to-kill limit are unchanged."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = """
+Verified at materialized revision 74. Replayed the same-argv race in an isolated zmx namespace: a nonce-stamped attach to the incumbent sleep 8 joined it but left cmd=sleep 8, while an attach that created the next name reported the full env ZMX_NEW_LAUNCH=<nonce> sleep 8 command. The exact command predicate in design.md:145-170 therefore rejects the incumbent at both open and timeout cleanup, and retains evidence of its own creation. DEC-015 and the new same-command/no-nonce fixture (design.md:745-751) match. The previous PID/created replacement check and its explicitly recorded check-to-kill limit are unchanged. This verifies the design using the underlying zmx behavior; the proposed zmx-new implementation was not run.
+"""
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Reopened only to record a route, which the design-run lock requires on major findings; the user verified the substance and asked for it to be recorded. No change in substance."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "probe"
+response = "Accepted; repaired in prose at rev 71 and rev 73 (instance handle NAME@PID-CREATED; launch nonce env ZMX_NEW_LAUNCH=<nonce> prefix making the creation proof exact; check-to-kill limit stated). Route probe. Adversary: the mechanism must hold against a concurrent launcher creating NAME with the same argv (with or without the lock), and against name reuse after the instance ends, whether the new session has the same cmd or another; it need not hold against a lock-free launch that creates NAME between the close check and its kill (accepted limit). Criterion: zmux argv tests against the zmx stub assert that --detach stops its own client and moves on when NAME carries the caller argv without this call's nonce; that --detach never returns or kills a session without the exact nonce cmd; that --close leaves NAME alone when pid or created differ, including the same-cmd case. Host constraint: the phase that implements --detach and --close in zmx-new, with the zmx stub able to report pid, created and cmd per session."
+
+[[finding]]
+id = "F-2"
+status = "verified"
+severity = "major"
+title = "Worktree identifiers collide after folding"
+detail = "Codex sidecar, rev 60, sec-mailbox. Linked worktrees fix.v2 and fix_v2 get distinct git admin names but both fold to repo-fix_v2; the fix/repo-fix test misses this."
+disposition = "fix-now"
+response = "Accepted and repaired in prose at rev 62: strip check compares folded forms; residual collision (admin names that fold equal) narrowed in the guarantee, accepted, tested, listed as a risk; DEC-014 amended. Route review: the identity rule itself was wrong, settled by design judgement in this review."
+route = "review"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Confirmed by scratch repo (git admin names fix.v2, fix_v2; fold_dots maps both to fix_v2). Fixed rev 62: strip check compares folded forms (fix_v2 vs repo-fix.v2 now distinct); residual case (admin names that fold equal) narrowed in the guarantee, accepted, tested, listed as risk. DEC-014 amended."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Replayed the two counterexamples against revision 70. fix_v2 and repo-fix.v2 remain distinct because the stripped form is compared after folding. fix.v2 and fix_v2 intentionally share a tag and numbering sequence. The narrowed promise is explicit in design.md:336-347, DEC-014, the risk row and the verification cases at design.md:739-743. This verifies the design disposition."
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Reopened only to record a route, which the design-run lock requires on major findings; the user verified the substance and asked for it to be recorded. No change in substance."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "review"
+response = "Accepted and repaired in prose at rev 62: strip check compares folded forms; residual collision (admin names that fold equal) narrowed in the guarantee, accepted, tested, listed as a risk; DEC-014 amended. Route review: the identity rule itself was wrong, settled by design judgement in this review."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-3"
+status = "verified"
+severity = "major"
+title = "Verification omits agreed checks"
+detail = "Codex sidecar, rev 60, sec-verification. Missing the harness-hook suite and the scratch jail switch from the slice brief; the operator check lacked IDE-005's full restart procedure, so one post-restart message could pass."
+disposition = "fix-now"
+response = "Accepted and repaired in prose at rev 62. Route refresh: the slice brief and IDE-005's procedure were right; the design's Verification section lagged them. Edited: sec-verification (hook suite, scratch jail switch, full IDE-005 restart procedure). Swept: sec-durability closing paragraph and slice objective 6, which now cite the full procedure."
+route = "refresh"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Fixed rev 62: hook suite (node --test via just test), scratch jail variant behind the impure env flag, and the full IDE-005 procedure (before/during/after, running turn, idle wake, no loss or duplication) with an explicit not-enough clause."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Revision 70 specifies the hook suite covered by just test, the impure scratch jail variant before shorthand wiring, and the full IDE-005 operator restart oracle: before/during/after, a continuing turn, idle wake and exactly-once delivery (design.md:747-748, 765-767, 778-789; justfile:3-5). Design coverage verified; implementation and operator execution are future evidence."
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Reopened only to record a route, which the design-run lock requires on major findings; the user verified the substance and asked for it to be recorded. No change in substance."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "refresh"
+response = "Accepted and repaired in prose at rev 62. Route refresh: the slice brief and IDE-005's procedure were right; the design's Verification section lagged them. Edited: sec-verification (hook suite, scratch jail switch, full IDE-005 restart procedure). Swept: sec-durability closing paragraph and slice objective 6, which now cite the full procedure."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-4"
+status = "verified"
+severity = "minor"
+title = "DEC-002 revision over-scoped to identifier.nn"
+detail = "Codex sidecar, rev 60, sec-governance. Numeric ids are a zmx-new allocation convention; DEC-002 also governs callers such as zmux.tests. Record the distinction and the caller-label precedence explicitly."
+disposition = "fix-now"
+response = "Fixed rev 62: DEC-002 row scoped (one-dot <prefix>.<id> for every caller; caller-given labels win; identifier.nn is zmx-new's convention); VOCABULARY row in sec-code-impact matches."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Fixed rev 62: DEC-002 row scoped (one-dot <prefix>.<id> for every caller; caller-given labels win; identifier.nn is zmx-new's convention); VOCABULARY row in sec-code-impact matches."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Revision 70 limits identifier.nn to zmx-new in both the VOCABULARY code-impact row and the DEC-002 governance row, retains <prefix>.<id> for other callers such as zmux.tests, and states caller-label precedence (design.md:665, 694). This verifies the proposed revision scope."
+
+[[finding]]
+id = "F-5"
+status = "verified"
+severity = "major"
+title = "Slice objectives 3 and 6 contradict the launch-handle and hcom-env contracts"
+detail = "Codex sidecar, review.scope at rev 66. Objectives still said open prints a bare name, close kills it, and hcom-run owns the preset and warning. DEC-016 said the warning predicts failure; the design says it could not confirm durability."
+disposition = "fix-now"
+response = "Accepted and repaired at rev 67 and rev 71. Route refresh: the design and decisions were right; slice-001.md objectives 3 and 6 and DEC-016 lagged them. Edited: slice objectives 3 and 6, DEC-016 title and choice. Swept: DEC-015 choice and sec-durability, now consistent on the instance handle, its limit and the warn-only wording."
+route = "refresh"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Fixed rev 67-68: objectives 3 and 6 rewritten (launch handle, shared hcom-env --ensure, detached peers via operator check). DEC-016 title and choice amended to the could-not-confirm wording. sec-durability closing paragraph aligned with the full IDE-005 procedure."
+
+[[finding.turn]]
+act = "contest"
+role = "raiser"
+note = "Objective 6, the durability section and DEC-016 now agree on a warn-only failure to confirm scope plus operator coverage of detached peers. Objective 3 correctly assigns preset preparation to hcom-env and names the handle, but slice-001.md:53-55 still says a reused number is never closed. That contradicts the design's check-to-kill window (design.md:187-199) even for the scoped hcom path. Align the scope and DEC-015 with the remaining limitation or eliminate it, as tracked in F-1."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Fixed at rev 71 with F-1: slice-001.md objective 3 no longer says a reused number is never closed; it names the instance handle and states the accepted check-to-kill limit, matching sec-host-flow, sec-governance and DEC-015."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = """
+Verified at materialized revision 72. Slice objective 3 (slice-001.md:50-59), DEC-015 and the host-flow Limit (design.md:192-203) now agree on NAME@PID-CREATED and explicitly state the check-to-kill limit. Objective 6, DEC-016 and the durability section continue to agree on the shared warn-only helper and separate operator coverage of detached peers. This verdict covers scope/decision alignment.
+"""
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Reopened only to record a route, which the design-run lock requires on major findings; the user verified the substance and asked for it to be recorded. No change in substance."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "refresh"
+response = "Accepted and repaired at rev 67 and rev 71. Route refresh: the design and decisions were right; slice-001.md objectives 3 and 6 and DEC-016 lagged them. Edited: slice objectives 3 and 6, DEC-016 title and choice. Swept: DEC-015 choice and sec-durability, now consistent on the instance handle, its limit and the warn-only wording."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+
+[[finding]]
+id = "F-6"
+status = "verified"
+severity = "minor"
+title = "Objective 4 omits label precedence, worktree naming and fold collision"
+detail = "Codex sidecar, review.scope at rev 66."
+disposition = "fix-now"
+response = "Fixed: objective 4 names identifier.nn naming, the caller-label precedence change (wrapper still integration-agnostic), and both accepted limits."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Fixed: objective 4 names identifier.nn naming, the caller-label precedence change (wrapper still integration-agnostic), and both accepted limits."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Objective 4 now names the project/identifier relationship, numbered allocation, caller-given project and id precedence, the integration-agnostic wrapper boundary, and both same-basename and folded-admin-name limits (slice-001.md:58-67). The original scope omissions are addressed."
+
+[[finding]]
+id = "F-7"
+status = "verified"
+severity = "minor"
+title = "Objectives 5 and 7 overstate enrolment and understate the jail contract"
+detail = "Codex sidecar, review.scope at rev 66. Objective 5 read as all three harnesses on host and jail paths; objective 7 lacked enrolment-dependent PID sharing, --unshare-user and config.env read-only."
+disposition = "fix-now"
+response = "Fixed: objective 5 and User Impact list per-path enrolment (host Claude/Codex; jail shorthands after gates; pox --with hcom; no host Pi). Objective 7 names all three jail facts."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Fixed: objective 5 and User Impact list per-path enrolment (host Claude/Codex; jail shorthands after gates; pox --with hcom; no host Pi). Objective 7 names all three jail facts."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "User Impact and objective 5 now identify the host Claude/Codex paths, the gated nix jail shorthands, and opt-in pox Pi. Objective 7 ties PID sharing to actual enrolment, preserves the user namespace, protects both config.toml and config.env, and retains pox's state exception (slice-001.md:3-11, 68-91). Design scope verified; the real launcher gates remain runtime work."
+
+[[finding]]
+id = "F-8"
+status = "verified"
+severity = "minor"
+title = "Fallback trigger and evidence summary stale"
+detail = "Codex sidecar, review.scope at rev 66. Non-goals tied Agent Intercom to the pre-design probe; summary said real Codex registration and wake unverified despite EVD-016."
+disposition = "fix-now"
+response = "Fixed: fallback tied to the operator host check (DEC-013); summary cites EVD-016 and lists what remains (real CODEX_HOME, restart, real-jail Claude per EVD-018); ZMX_SESSION leak closed per EVD-019."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Fixed: fallback tied to the operator host check (DEC-013); summary cites EVD-016 and lists what remains (real CODEX_HOME, restart, real-jail Claude per EVD-018); ZMX_SESSION leak closed per EVD-019."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "The scope now ties the Agent Intercom fallback to the operator host check, per DEC-013, and separates EVD-016's real-harness scratch registration/wake evidence from the remaining real CODEX_HOME, restart and real-jail checks (slice-001.md:99-101, 115-122). The draft still requires the end-to-end peer check in design verification."
+
+# Findings are append-only `[[finding]]` tables, added by `review raise`.
+# Empty here at creation — a fresh review is Active, awaiting the raiser.

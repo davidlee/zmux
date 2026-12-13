@@ -1,0 +1,33 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 18
+slug = "jail-mailbox-config-readonly"
+title = "A jail mounts the mailbox's config.toml read-only"
+record_kind = "decision"
+status = "accepted"
+created = "2026-12-13"
+updated = "2026-12-13"
+tags = []
+
+[facet]                         # every field typed; seeded empty (captured later)
+context = "DEC-017 binds the project HCOM_DIR rw into hcom-enabled jails. $HCOM_DIR/config.toml holds the zmux terminal preset (inq-preset), whose open command host-side hcom runs to spawn sessions. A jailed agent that rewrites it would get commands run outside the jail (inference; hcom's re-read timing unverified)."
+choice = "An hcom-enabled jail binds $HCOM_DIR rw and then ro-binds $HCOM_DIR/config.toml over it. The host-side shim (hcom-run) is the only writer of the preset. Implementation checks for any other file in HCOM_DIR that host hcom executes or acts on (e.g. launch requests in hcom.db) and closes it the same way or records it."
+alternatives = ["Accept the risk: no extra bind; the preset is a jail escape", "Separate HCOM_DIR for jails (contradicts DEC-014; rejected in DEC-017)"]
+rationale = "One bind closes the escape DEC-017 opens, and matches inq-preset's ownership: the shim writes the preset, hcom only reads it."
+consequences = ["hcom inside a jail cannot change mailbox config (hcom config set fails there).", "config.toml must exist before the jail starts, or the ro-bind has nothing to cover; the launcher writes it first (bwrap --ro-bind-try would silently skip).", "A residual: unknown other host-executed state in HCOM_DIR, to be checked in implementation."]
+decided_by = "user"
+decided_on = "2026-12-13"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = []
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = []   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)
+
+[[relation]]
+label = "shapes"
+target = "SL-001"

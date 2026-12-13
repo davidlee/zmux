@@ -1,0 +1,93 @@
+# SL-001 notes
+
+## Design surface triage (2026-12-13)
+
+Sources: `slice-001.md` and `research/research.md` (round 1, four threads).
+
+### Constraining governance
+
+- ADR-003: the wrapper knows no integration by name. The hcom shim and
+  preset live in nix-config.
+- ADR-001: zmux holds no daemon, relay or roster. The messaging tool stays
+  outside zmux.
+- ADR-002 and DEC-009: each harness writes its own `state`. hcom must not
+  become a writer.
+- CON-001: survival is guaranteed only for sessions the wrapper creates.
+- CON-002: the wrapper degrades silently when no scope is available.
+- CON-003: host checks are done by hand.
+- CON-004: the jail has no systemd.
+- CON-005: output is line-oriented.
+- DEC-001 and DEC-002: name form and labels. DEC-003, VOCABULARY § Tokens
+  and EVD-009: token rules for label values.
+- DEC-011: the integrations map.
+- EVD-012 to EVD-015: `ZMX_SESSION` behaviour, the launcher probe, and hook
+  preconditions (Codex needs `--no-daemon`).
+
+### Shaping decisions (open; see the inquiry map)
+
+1. Tool choice: hcom first, Agent Intercom as fallback, decided by a
+   real-harness probe.
+2. Mailbox key and `HCOM_DIR` location.
+3. Runner seam shape in `zmx-new`.
+4. Owner of the durability (WM-independent scope) check.
+5. Home and selection of the terminal preset.
+6. Codex in the first cut: whether messaging without idle wake is
+   acceptable.
+7. Whether bare `pi` gains a host launcher.
+
+### Risks
+
+- hcom's Codex integration (it touches `CODEX_HOME` and the app-server)
+  versus `--no-daemon` state hooks.
+- A PTY nested inside a PTY (hcom inside zmx): detach, reattach, resize, and
+  OSC titles.
+- hcom's Claude `--settings` hooks may not coexist with zmux's
+  `~/.claude` hooks.
+- The cross-repo change is mostly untestable here (CON-003).
+
+### Assumptions
+
+- hcom 0.7.31 is the version under test.
+- `HCOM_TERMINAL` env overrides `config.toml` (from hcom's help: "defaults <
+  config.toml < env vars").
+- zmx sets `ZMX_SESSION` in each new session, so clearing the parent's value
+  before hcom runs fixes the leak (EVD-012; to be proven by the probe).
+
+## Review passes (2026-12-13)
+
+RV-002 (Codex sidecar, design revs 60-74) concluded with eight findings, all
+repaired. F-1 stays answered under route probe until a plan phase carries its
+criterion. The user judged no further pass needed. If one were run, it would
+probe:
+
+- the zmx-new `--detach` / `--close` mechanism under real concurrency (two
+  `--detach` calls and a human launch racing for one number), against real
+  zmx rather than the stub. That is F-1's probe; the plan owns it;
+- the jail phase gates (Jails): `--unshare-user` in the real launcher, runtime
+  `--unshare-pid`, the host-action boundary in `HCOM_DIR`. These are
+  implementation-time live checks, not review questions.
+
+## Harvest
+<!-- single-copy: updated in place each harvest; ids only, never restated content -->
+fresh-as-of: 2026-12-13 · plan (design locked, run rev 78) · 03336a4 + uncommitted
+
+### Produced
+- SL-001 scoped from IDE-005; research round 1 (4 threads) in research/ (gitignored)
+- EVD-016..EVD-020 (EVD-019 has two addenda: cmd proves creation; pid+created name one instance)
+- DEC-013..DEC-020 (accepted, shaping SL-001); DEC-014/015/016/017/020 amended in drafting and review
+- slice-001.md scope reconciled to the locked design (review.scope)
+- design.md: 9 sections, locked at run rev 77, materialised rev 78; selectors unchanged
+- RV-002 design review: concluded, disposed conducted; F-1 answered (route probe), rest verified
+- IDE-007 hcom relay devices for jails; IMP-011 zmx-state relay for pox
+- QUOTIENT-META.md (repo root) — quotient confinement notes
+- all uncommitted: slice, design.md, knowledge records, backlog, memory, notes, QUOTIENT-META.md; user's IDE-005/README/IDE-006 edits also pending
+
+### Learned
+- mem.pattern.zmux.probing-hcom — scratch setup and traps for hcom probes
+- EVD-016..EVD-020 — probe results
+
+### Open
+- RV-002 F-1 (route probe): the plan must carry its criterion on the phase implementing zmx-new --detach/--close; raiser verifies after phases exist
+- Jail phase gates (design § Jails): --unshare-user in real launcher, runtime --unshare-pid, host-action boundary in HCOM_DIR (also pox), Claude replies + state in a real jail
+- Operator host check (design § Verification, IDE-005 procedure)
+- Revisions owed at implementation: ADR-003 note, DEC-002/VOCABULARY scoped revision, README (design § Governance impact)

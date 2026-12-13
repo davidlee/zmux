@@ -1,0 +1,33 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 19
+slug = "hcom-flakes-source-package"
+title = "hcom is a flakes package built from source, shared by host and jails"
+record_kind = "decision"
+status = "accepted"
+created = "2026-12-13"
+updated = "2026-12-13"
+tags = []
+
+[facet]                         # every field typed; seeded empty (captured later)
+context = "hcom 0.7.31 is installed imperatively with uv (~/.local/bin/hcom), which no jail can see. DEC-017 runs hcom inside jails, so the jail closure needs it, and host and jail hcom write the same hcom.db, so version skew between them risks the mailbox schema (inference; migration behaviour unchecked)."
+choice = "~/flakes packages hcom from upstream aannoo/hcom source with rustPlatform, pinned in the flake, with HCOM_DISABLE_UPDATE set. The host shim and the hcom-enabled jails use that one package; the uv install is retired. If the source build is not straightforward, the user takes it over; the fallback is packaging the manylinux wheel with autoPatchelf."
+alternatives = ["Package the prebuilt manylinux wheel (binary blob; bumps only by wheel)", "uv on the host plus a nix package in jails (version skew on the shared mailbox)"]
+rationale = "One pinned version for every writer of the mailbox, upgrades owned by nix, and the jail closure gets hcom for free."
+consequences = ["A new package in ~/flakes (cross-repo work for SL-001).", "hcom self-update is disabled; upgrades are flake bumps.", "IDE-005 links msoutole/hcom; the package follows upstream aannoo/hcom per the wheel metadata."]
+decided_by = "user"
+decided_on = "2026-12-13"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = []
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = []   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)
+
+[[relation]]
+label = "shapes"
+target = "SL-001"

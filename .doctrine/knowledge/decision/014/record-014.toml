@@ -1,0 +1,33 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 14
+slug = "project-identifier-mailbox"
+title = "Project, identifier and session name; one hcom mailbox per project"
+record_kind = "decision"
+status = "accepted"
+created = "2026-12-13"
+updated = "2026-12-13"
+tags = []
+
+[facet]                         # every field typed; seeded empty (captured later)
+context = "SL-001 needs a per-project mailbox for hcom. Today project is the folded basename of the nearest project dir, so a git worktree gets its own project. Agents need to address one agent, one worktree, or the whole project from one session."
+choice = "projectID = folded basename of the repo, resolved through git worktrees (the common dir parent), else project_dir(). identifier = projectID[-worktree]. Session name = identifier.nn. Labels: project=projectID, id=nn. Mailbox = one hcom HCOM_DIR per project label, under ${XDG_STATE_HOME:-~/.local/state}/hcom/<project>/.hcom; HCOM_TAG = identifier, so @<identifier>- addresses a worktree and a broadcast addresses the project. The wrapper keeps a caller-given project/id and derives them from the name only when none is given."
+alternatives = ["A mailbox label per session (unary: one session cannot address several scopes)", "projectID with a -nnn or hash suffix for same-basename repos (needs a registry or an external hash tool)", "Leave the wrapper alone and put projectID in a repo= label (project would mean worktree)", "Keep the worktree in a label, not the name (loses readable names)"]
+rationale = "Tags give multi-scope addressing within one mailbox. Deriving the mailbox from the project label keeps one fact in one home and needs no new label, hash or registry. DEC-001/VOCABULARY already let labels differ from the name."
+consequences = ["Two unrelated repos with the same basename share a mailbox: accepted limitation.", "Sessions launched in a git worktree are named <project>-<worktree>.nn and grouped under the repo project.", "Wrapper contract change: caller-given project/id win; needs a note on ADR-003 and DEC-002, VOCABULARY project/id text, README naming table, and stub tests.", "A future mailbox policy (cross-project, per identifier) adds a label then.", "The worktree part is compared in folded form. Worktrees whose admin names fold to the same string (fix.v2, fix_v2) share an identifier and tag; their session names stay unique through numbering. Accepted (amended 2026-12-13 in drafting review)."]
+decided_by = "user"
+decided_on = "2026-12-13"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = []
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = []   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)
+
+[[relation]]
+label = "shapes"
+target = "SL-001"

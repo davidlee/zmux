@@ -1,0 +1,33 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 17
+slug = "hcom-inside-jail-shared-pid"
+title = "hcom runs inside a jail, which shares the host PID namespace"
+record_kind = "decision"
+status = "accepted"
+created = "2026-12-13"
+updated = "2026-12-13"
+tags = []
+
+[facet]                         # every field typed; seeded empty (captured later)
+context = "The user runs Pi, Claude Code and Codex jailed (nix jailed-agents ~99%, pox otherwise), so jailed agents must join the project mailbox. hcom launches a harness by name and loads its hooks in the harness process, so it has to run where the harness runs. EVD-017: with --unshare-pid, a host-side hcom command reaped the jailed agent within 20 s (process_exit); without it, registration, host liveness, idle wake and zmux state all held."
+choice = "An hcom-enabled jail runs `hcom <harness>` inside the jail, with hcom in the jail's closure and the project HCOM_DIR bound rw at its host path. Such a jail omits --unshare-pid. Other namespaces and binds stay as they are. Jails without hcom keep --unshare-pid."
+alternatives = ["hcom outside the jail, launching a harness-named PATH shim that execs the jail (hooks still need HCOM_DIR inside; hcom's PTY wraps bwrap)", "A separate mailbox per jail or for all jails (breaks DEC-014's one mailbox per project)", "Patch hcom liveness to work across PID namespaces (carry a fork)", "hcom relay devices, one per jail (IDE-007; backlogged)"]
+rationale = "Smallest change that the probe showed working. The user accepts the exposure: no API keys sit in their host process environments any more. IDE-007 is the route back to a private PID namespace."
+consequences = ["A jailed agent sees the host process list in /proc (and likely command lines). It cannot read other processes' environments while the jail has its own user namespace (EVD-020); pox and the nix jails must keep --unshare-user.", "The flakes jail maker needs an hcom option that drops --unshare-pid and adds the hcom closure and HCOM_DIR bind; this crosses into ~/flakes (agents, dev-envs).", "hcom must be packaged for the jail's closure, which pushes inq-install toward a nix package."]
+decided_by = "user"
+decided_on = "2026-12-13"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = ["EVD-017", "EVD-020"]
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = []   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)
+
+[[relation]]
+label = "shapes"
+target = "SL-001"

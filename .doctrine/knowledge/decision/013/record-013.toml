@@ -1,0 +1,33 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 13
+slug = "hcom-for-agent-messaging"
+title = "Integrate hcom for agent messaging; Agent Intercom is the fallback"
+record_kind = "decision"
+status = "accepted"
+created = "2026-12-13"
+updated = "2026-12-13"
+tags = []
+
+[facet]                         # every field typed; seeded empty (captured later)
+context = "SL-001 needs agents in separate zmx sessions to find one another by project and exchange messages. Candidates: hcom 0.7.31 and Agent Intercom 0.2.0-rc (research.md Threads 3-4)."
+choice = "Integrate hcom. It runs as an outside tool, launched by host launchers; zmux holds none of its state (ADR-001)."
+alternatives = ["Agent Intercom: local daemon + MCP; its native Codex wake refuses --no-daemon, Pi is pull-only, no harness verified.", "Keep both open until the operator host check."]
+rationale = "EVD-016: real Claude Code and Codex under hcom inside zmx kept zmux state hooks (Codex under --no-daemon), woke idle agents, delivered to busy ones, survived detach/reattach/resize, and a custom zmux preset opened and closed sessions through the wrapper."
+consequences = ["Agent Intercom stays a recorded fallback if the host check (WM restart, scopes) fails.", "hcom version behaviour (undocumented --run-here, preset placeholders) must be pinned: see inq-install."]
+decided_by = "user"
+decided_on = "2026-12-13"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = []
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = []   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)
+
+[[relation]]
+label = "shapes"
+target = "SL-001"
