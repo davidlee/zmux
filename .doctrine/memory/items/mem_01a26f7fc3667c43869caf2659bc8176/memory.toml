@@ -1,0 +1,46 @@
+memory_uid = "mem_01a26f7fc3667c43869caf2659bc8176"
+memory_key = "mem.fact.zmux.hcom-trusts-every-agent"
+schema_version = 1
+memory_type = "fact"
+status = "active"
+title = "hcom's trust model trusts every agent: HCOM_DIR, relay and inject port are all host-acting"
+summary = "Don't share HCOM_DIR, the relay PSK or host loopback with an untrusted (jailed) agent; see SL-001 trust-review-phase-06.md and DEC-021."
+created = "2026-12-13"
+updated = "2026-12-13"
+
+[scope]
+paths = []
+globs = []
+commands = []
+tags = ["area:hcom", "area:jails"]
+workspace = "default"
+repo = "github.com/davidlee/zmux"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "c977702971fdef3f37007c7449022c2568f63360"
+ref_name = "refs/heads/main"
+checkout_state_id = "82dfdfbd438919a9bccda7794690fc3b9840af081559178e409b410e741cb321"
+base_commit = "d6b0ceac7a65765e3cd6a9e67f76a014d2226660"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "medium"
+
+[ranking]
+severity = "high"
+weight = 0
+
+[[source]]
+kind = "doc"
+ref = ".doctrine/slice/001/trust-review-phase-06.md"
+

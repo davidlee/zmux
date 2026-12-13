@@ -1,0 +1,46 @@
+memory_uid = "mem_01a26f7fc34f719090711aa040adba82"
+memory_key = "mem.fact.zmux.hcom-strips-hcom-terminal"
+schema_version = 1
+memory_type = "fact"
+status = "active"
+title = "hcom strips HCOM_TERMINAL from tools it launches; select the zmux preset with terminal.active"
+summary = "An exported HCOM_TERMINAL reaches only the hcom call itself; agents launching peers read [terminal] active from $HCOM_DIR/config.toml (hcom 0.7.31 launcher.rs:1841)."
+created = "2026-12-13"
+updated = "2026-12-13"
+
+[scope]
+paths = []
+globs = []
+commands = []
+tags = ["area:hcom"]
+workspace = "default"
+repo = "github.com/davidlee/zmux"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "c977702971fdef3f37007c7449022c2568f63360"
+ref_name = "refs/heads/main"
+checkout_state_id = "5e8459cf66daa74579ed0309de24b11faf6c6680f567c8257ee2bb1a069c3891"
+base_commit = "d6b0ceac7a65765e3cd6a9e67f76a014d2226660"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "medium"
+
+[ranking]
+severity = "none"
+weight = 0
+
+[[source]]
+kind = "commit"
+ref = "c9ff1cb1"
+

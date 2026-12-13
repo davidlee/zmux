@@ -102,30 +102,29 @@ probe:
 
 ## Harvest
 <!-- single-copy: updated in place each harvest; ids only, never restated content -->
-fresh-as-of: 2026-12-13 · plan authored and reviewed; phases materialised · f633cba
+fresh-as-of: 2026-12-14 · PHASE-05 (leg A done; rescope; design relocked rev 85) · d6b0cea
 
 ### Produced
-- SL-001 scoped from IDE-005; research round 1 (4 threads) in research/ (gitignored)
-- EVD-016..EVD-020 (EVD-019 has two addenda: cmd proves creation; pid+created name one instance)
-- DEC-013..DEC-020 (accepted, shaping SL-001); DEC-014/015/016/017/020 amended in drafting and review
-- slice-001.md scope reconciled to the locked design (review.scope)
-- design.md: 9 sections, locked at run rev 77, materialised rev 78; selectors unchanged
-- RV-002 design review: concluded, disposed conducted; F-1 answered (route probe), rest verified
-- IDE-007 hcom relay devices for jails; IMP-011 zmx-state relay for pox
-- QUOTIENT-META.md (repo root) — quotient confinement notes
-- plan.toml/plan.md: 9 phases (PHASE-09 first), Opus-reviewed, committed
-- records committed in de99897; user's IDE-005/README/IDE-006 edits still pending
+- PHASE-09, 01, 02, 03 (zmux abb96b6, 83515f7, 5f34e23, 64696dc; F-1 raiser re-check 3703f01); shipped
+- PHASE-04 hcom 0.7.31 source package + agents-host overlay (nix-config d20f5088); host switched
+- PHASE-05 hcom-env/hcom-run + host launchers (nix-config 88a9617c); terminal.active fix c9ff1cb1; zsh hcom() 058ba851
+- PHASE-06 jail enrolment built (a2d0cb92), failed EX-5, removed (dc844a33); PHASE-07 cut — both by DEC-021
+- scope/design/plan revised to DEC-021 (e4e8415); design relocked rev 85 (user acts rev 81-84, RV-003 waived)
+- trust-review-phase-06.md — EX-5, B1/B2/M1-M3, relay study
+- minted: IMP-012 /tmp lock fallback shared; IMP-014 hcom outside a session; ISS-005 Codex workspace-write cannot open peers; ISS-006 false process_exit after tmux launch; RSK-001 jails reach host loopback; IMP-013 jail net isolation; CHR-004 hcom upstream asks; IDE-008 jailed-agent messaging research
+- orchestration.md — leg A charters C1-C8 outcomes
 
 ### Learned
+- mem.fact.zmux.hcom-strips-hcom-terminal — preset via terminal.active, not the env var
+- mem.fact.zmux.hcom-trusts-every-agent — HCOM_DIR, relay and inject port are host-acting
 - mem.pattern.zmux.probing-hcom — scratch setup and traps for hcom probes
-- EVD-016..EVD-020 — probe results
 
 ### Open
-- RV-002 F-1 verified by raiser (Opus) against plan PHASE-03 EX-1; raiser re-checks against landed tests under PHASE-03 VA-1
-- design.md wording stale (for reconcile): § The launch handle 'two --detach calls with the same argv produce the same cmd' and § Verification '(two --detach calls with one argv)': the nonce makes their cmds differ; the same-cmd --close test stays (pid+created alone decide)
-- Jail phase gates (design § Jails): --unshare-user in real launcher, runtime --unshare-pid, host-action boundary in HCOM_DIR (also pox), Claude replies + state in a real jail
-- Operator host check (design § Verification, IDE-005 procedure)
-- Revisions owed at implementation: ADR-003 note, DEC-002/VOCABULARY scoped revision, README (design § Governance impact)
+- DEC-021 — jailed agents leave hcom; supersedes DEC-017/018/020; DEC-019 now host-only (reconcile)
+- QUE-001 — messaging layer for jailed agents (IDE-008)
+- RSK-001 — inject-port exposure: user has not ruled accept/mitigate
+- design.md wording for reconcile: launch handle / Verification same-argv sentences; § Names and labels "folded and sanitised"; § Mailbox identity step 4 + inq-preset (terminal.active); --detach check-to-kill window (m4) and orphan races (m3); EX-2 overlay wording; flakes/agents/flake.nix:12 comment
+- peers misread hcom reply rules (--intent ack without --reply-to) — shared-skill follow-up named in design § Jails security row
 
 ## Implementation run
 
