@@ -115,6 +115,19 @@ and `setup()`. Timeout cases cost 5 s each in real time: accept. Opus
 reviews "never kills without proof" before commit. After C4, the seat runs
 the F-1 raiser re-check.
 
+*C4 outcome (2026-12-13): PHASE-03 64696dc, phase `in_progress` (only VA-1
+open).* EN-2 held, plus one fact: real zmx leads the caller's own session
+line with `→ ` when ZMX_SESSION is set, so the parser strips through
+`name=`. The stub models visibility by full-form list call (record FROM
+field, ZMX_STUB_ATTACH_FROM, a FIFO-held client); tests/run-tests.sh has 37
+--detach/--close/lock cases (about 15-20 s of real-time timeouts). Opus found
+no wrong-kill path, but 7 mutants survived Sonnet's contract tests; pi added
+17 cases and fail-closed fixes, and a second mutation pass killed all 14
+mutants. For later phases: pi's 900 s wall clock is too short for a run that
+re-runs the suite per mutant (do mutation passes yourself); run-tests.sh has
+no case filter. Reconcile: design's Limit should also cover --detach's
+step-7 kill, and name the leak races (orphan session, exit 1).
+
 **PHASE-05.** Authoring and flake checks need nothing from the user. Test
 seams (EX-3): fake hcom argument, injectable cgroup path, zmx stub, real
 zmx-new from the zmux input (the agents flake pins zmux from GitHub, so

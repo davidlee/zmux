@@ -80,6 +80,15 @@ probe:
 - P02 judgement review ($0.026): 6 findings; F3 (header comment) fixed; F4 (glob in runner) and F6 (empty ZMX_SESSION) accepted (Autonomy log); F1/F2 rejected (argv[0] is the command, `zmx-new --help` execs `--help`), F5 rejected (the zmux.1 iteration catches a session-first ordering).
 - Orchestrator mutation pass (9 mutants on the launcher, scratch copy): stdin-only and stdout-only tty checks survived; added new-runner-one-end + `on_a_tty` helper; both killed.
 
+### C4 passes (PHASE-03)
+- P03 pi implement, stub + fixture ($0.042): stub to spec (record format, list-call visibility, hold FIFO, kill verb); tightened `assert_no_session` to the NAME field; clean.
+- P03 pi implement, README + ADR-003 note (cheap, ~20 s): clean.
+- P03 **Sonnet** contract tests EX-1/EX-2/EX-4 (16 cases, red for the right reason; verified against its own scratch reference launcher + 5 mutants). Reason: close transcription of criteria and negative controls.
+- P03 pi implement, launcher + default.nix + EX-3 lock cases ($0.062): green first pass; chose a shared 50-poll budget across attempts (forced by the late-creation case; matches design step 4).
+- P03 **Opus** trust-boundary review (never kill without proof): no wrong-kill path found; M1 tab/newline in CMD → 3 orphan sessions, M2 lock failure ignored, M3 7 surviving mutants (prefix cmd match, first-target final check, no lock in --detach, name prefix, last field wins, lead-dependent parser, no wait); m1 list failure read as absent, m2 malformed handle printable, m3 leak races, m4 step-7 window; nits. Dispositions in the Autonomy log.
+- P03 pi implement, review fixes + 17 cases ($0.10): hit the 900 s wall clock while re-running mutants; edits had landed and were green (130 cases), so no continuation. It also bounded stop_client's wait (ALRM timer): a client that ignores TERM made `wait` hang, which is why the "no stop" mutant hung the suite in the first mutation pass.
+- Orchestrator mutation passes: pass 1 (12 mutants) left "no lock in --detach" alive and the "no stop" mutant hanging; pass 2 (14 mutants incl. Opus's survivors) killed every one, no hangs. Red want lines checked (prefix-cmd mutant: want attach of zmux.2, got none — the handle of zmux.1 was returned).
+
 ## Harvest
 <!-- single-copy: updated in place each harvest; ids only, never restated content -->
 fresh-as-of: 2026-12-13 · plan authored and reviewed; phases materialised · f633cba
@@ -149,3 +158,9 @@ Preflight, 2026-12-13 (seat that sketched orchestration.md). Charters point here
 - PHASE-02 · ZMX_NEW_RUNNER is word-split with pathname expansion (no `set -f`), as ZMX_LAUNCHER is · design: "word-split like ZMX_LAUNCHER"; parity over a second rule (review F4) · decided
 - PHASE-02 · set-but-empty ZMX_SESSION still counts as outside a session · unchanged pre-phase semantics; zmx sets it non-empty (review F6) · decided
 - PHASE-02 · test helper `on_a_tty` and a one-end-terminal case added after the mutation pass · the old runs_directly gap carried over; two mutants survived · decided
+- PHASE-03 · EN-2 confirmed without a scratch session: host zmx 1.0.2 list format as planned; plus the caller's own line leads with `→ ` when ZMX_SESSION is set, so parsers strip through `name=` · format readable from live sessions; no probe needed · decided
+- PHASE-03 · zmx stub models visibility by full-form list call (record FROM field), attach-created records via ZMX_STUB_ATTACH_FROM, held clients via a FIFO · EX-6 call-count model, deterministic without sleeping in the stub · decided
+- PHASE-03 · --detach's 50-poll (~5 s) budget is shared by all three attempts, not per attempt · design step 4 "at most 5 seconds"; the lock is held for the whole call · decided
+- PHASE-03 · Opus review M1/M2/m1/m2 fixed: CMD with tab/newline is a usage error (zmx list can't carry it, so creation could never be proven); lock failure exits 1 before any zmx call; --close exits 1 when zmx list fails; a cmd match with a malformed pid/created is not returned · fail closed, no change to the kill rules · decided
+- PHASE-03 · Opus m3 (leaked sessions on rare races exit 1 with an orphan running CMD) and m4 (--detach's step-7 kill has the same check-to-kill window as --close; design's Limit covers only --close) logged for reconcile, no code · design wording; no wrong kill · deferred
+- PHASE-03 · /tmp lock fallback shared across users → IMP-012 · out of scope; changes the design's file name · deferred
