@@ -162,13 +162,21 @@ returns a name it did not prove.
 `--detach` unsets `ZMX_SESSION` before step 3. EVD-019 shows why this is both
 needed and enough: an inherited value stops `zmx attach` from creating at all,
 and hcom's generated script does not export `ZMX_SESSION`, so the new session
-sees its own name. `--detach` with no command is a usage error.
+sees its own name. `--detach` with no command is a usage error, and so is a
+`CMD…` word that holds a tab or a newline: `zmx list` cannot carry it, so
+creation could never be proved (exit 2, before the lock and before any `zmx`
+call). A lock that cannot be opened or taken exits 1, again before any `zmx`
+call.
+
+A `cmd` match whose `pid` or `created` is not a number is not returned. The
+session is this launch's own, so it is ended as in step 7.
 
 **The launch handle.** A name alone does not identify a launch for long.
 Numbers are "one above the highest in use", so once a peer session ends its
 number can be taken by the next launch, a human's included. A close that
 arrives later by name alone would kill that launch. `cmd` alone is not enough
-either: two `--detach` calls with the same argv produce the same `cmd`. So
+either: `--close` receives only the handle, so it has no launch `cmd` to
+compare, and a later launch, a human's included, may carry any `cmd`. So
 `--detach` prints a handle naming one session *instance*:
 
 ```
@@ -185,7 +193,9 @@ its last `@`.
 
 1. A handle that does not parse: usage error, exit 2.
 2. Take the `--detach` lock, so no `--detach` can reuse NAME meanwhile.
-3. NAME absent: nothing to close. Exit 0.
+3. NAME absent: nothing to close. Exit 0. If `zmx list` itself fails, NAME's
+   state is unknown: leave it, print one line on stderr, exit 1. A lock that
+   cannot be opened or taken also exits 1, before any `zmx` call.
 4. NAME present with the same `pid` and `created`: `zmx kill NAME`, exit with
    its status.
 5. NAME present with another `pid` or `created`: the name now belongs to
@@ -197,6 +207,12 @@ check and its kill. That kill would hit the new session. The window lasts one
 `zmx list` round trip; it is accepted and listed in Governance impact. Outside
 it, a stale handle never closes another instance.
 
+`--detach`'s step 7 has the same window between its `cmd` check and
+`zmx kill`; it is accepted likewise. Two rare races leave a session behind:
+one that appears after step 7's check, or whose check fails, keeps running
+`CMD…` while `--detach` exits 1. The proof rule is why: nothing is killed
+without it, so a missed session is left rather than a wrong one killed.
+
 ### `hcom-run`: the host shim
 
 `hcom-run TOOL [ARGS…]` lives in nix-config beside the host launchers. It
@@ -206,9 +222,11 @@ always runs inside the session `zmx-new` created or found. In order:
    prints one line on stderr and execs `TOOL ARGS…` unchanged (the harness
    still works, outside the mailbox).
 2. Runs `hcom-env --ensure` (Mailbox identity), which derives `HCOM_DIR` and
-   `HCOM_TAG`, creates the directory and writes the zmux preset if absent.
-   Exports both values. If `hcom-env` finds no identity, behave as in step 1.
-3. Exports `HCOM_TERMINAL=zmux`.
+   `HCOM_TAG`, creates the directory and makes the zmux preset hcom's active
+   terminal (`[terminal] active = "zmux"` in `config.toml`). Exports both
+   values. If `hcom-env` finds no identity, behave as in step 1.
+3. Exports no `HCOM_TERMINAL`: hcom strips it from the tools it launches, so
+   `terminal.active` is the setting that counts.
 4. (The scope check of Durability runs inside `hcom-env --ensure`.)
 5. `exec hcom TOOL --run-here --go -- ARGS…`.
 
@@ -216,9 +234,12 @@ always runs inside the session `zmx-new` created or found. In order:
 opening a new one; `--go` skips hcom's confirmation prompt. Harness flags
 pass after `--` untouched, so Codex keeps `--no-daemon`.
 
-The preset `hcom-env --ensure` writes:
+The terminal setting `hcom-env --ensure` writes, when absent:
 
 ```toml
+[terminal]
+active = "zmux"
+
 [terminal.presets.zmux]
 binary = "zmx"
 open = "zmx-new --detach bash {script}"
@@ -243,6 +264,17 @@ codex() {
   esac
 }
 ```
+
+```zsh
+hcom() {
+  if [[ -z ${HCOM_DIR-} && -n ${ZMX_SESSION-} ]]; then hcom-env -- hcom "$@"
+  else command hcom "$@"; fi
+}
+```
+
+Inside a session with no `HCOM_DIR`, a bare `hcom` goes through `hcom-env`
+and uses the session's project mailbox; an explicit `HCOM_DIR` wins. Outside
+a session it is plain `hcom`.
 
 `command claude` and `command codex` stay the raw bypass. Bare `pi` gets no
 host function: Pi runs jailed, and jails stay out of hcom (Jails).
@@ -294,7 +326,7 @@ Three facts identify where an agent belongs:
 
 | Term | Meaning | Example (repo `nemesis`, worktree dir `nemesis-ide-013`) |
 |---|---|---|
-| **project ID** | folded basename of the repository's main directory, found through git worktrees | `nemesis` |
+| **project ID** | sanitised basename of the repository's main directory, found through git worktrees | `nemesis` |
 | **identifier** | project ID, plus `-<worktree>` for a linked worktree | `nemesis-ide-013` |
 | **session name** | `<identifier>.<nn>` | `nemesis-ide-013.2` |
 
@@ -309,37 +341,38 @@ substituted at build time like the wrapper's:
 2. **Supported layout:** git answers and the common dir's basename is `.git`
    (an ordinary repository, its linked worktrees recorded with absolute or
    relative `gitdir`). The main directory is the common dir's parent.
-   - project ID = `fold_dots(basename(main dir))`
+   - project ID = `name_part(basename(main dir))`
    - If the git dir differs from the common dir, this is a linked worktree.
      Its **admin name** is the git dir's basename, the name under
      `<common>/worktrees/`, which git keeps unique within a repository. The
      worktree part is the admin name with a leading `<project ID>-` removed,
-     then folded, unless the folded result is empty or equals another
-     worktree's folded admin name; then it is the folded admin name.
+     then sanitised, unless the sanitised result is empty or equals another
+     worktree's sanitised admin name; then it is the sanitised admin name.
    - identifier = project ID, or `<project ID>-<worktree part>`.
 3. **Anything else** (not a git repository, a jj or `.project` directory, a
    bare repository, a separate git directory, git missing or failing):
-   today's rule. project ID = identifier = `fold_dots(basename(project dir))`,
+   today's rule. project ID = identifier = `name_part(basename(project dir))`,
    with the project directory found by the existing markers. No worktree
-   grouping.
+   grouping. `$HOME` is never a project, even when it is a repository: git's
+   answer for it is dropped, and the marker search stops there.
 
 Examples, for repository `repo` with worktrees `fix`, `repo-fix` and
 `repo-docs`:
 
-| Worktree admin name | Stripped, folded | Another folded admin name? | identifier |
+| Worktree admin name | Stripped, sanitised | Another sanitised admin name? | identifier |
 |---|---|---|---|
 | `fix` | — | — | `repo-fix` |
 | `repo-fix` | `fix` | yes | `repo-repo-fix` |
 | `repo-docs` | `docs` | no | `repo-docs` |
 
 With worktrees `fix_v2` and `repo-fix.v2` instead, `repo-fix.v2` strips and
-folds to `fix_v2`, which is `fix_v2`'s folded admin name. So it keeps its
+sanitises to `fix_v2`, which is `fix_v2`'s sanitised admin name. So it keeps its
 whole admin name: identifiers `repo-fix_v2` and `repo-repo-fix_v2`.
 
-Folding can merge names git keeps apart: admin names `fix.v2` and `fix_v2`
-both fold to `fix_v2`. Comparing folded forms keeps stripping from adding a
+Sanitising can merge names git keeps apart: admin names `fix.v2` and `fix_v2`
+both become `fix_v2`. Comparing sanitised forms keeps stripping from adding a
 collision, so identifiers are distinct within a repository **except** for
-worktrees whose admin names fold to the same string. Those share an
+worktrees whose admin names sanitise to the same string. Those share an
 identifier: the same `@<identifier>-` tag reaches both, and their sessions
 share one number sequence, so names stay unique. Nothing else depends on the
 identifier being distinct, and git cannot be asked to avoid the case, so it is
@@ -404,10 +437,11 @@ write the preset or start against a partial file:
 1. `mkdir -p` the project directory `…/hcom/<project>` (mode 0700).
 2. Take an exclusive `flock` on `…/hcom/<project>/ensure.lock`.
 3. `mkdir -p "$HCOM_DIR"` (mode 0700).
-4. If `$HCOM_DIR/config.toml` has no `[terminal.presets.zmux]` table: write
-   its current contents (if any) plus the preset to a temporary file in
-   `$HCOM_DIR`, then `mv` it over `config.toml`. The rename publishes a
-   complete file in one step.
+4. If `$HCOM_DIR/config.toml` lacks `terminal.active` or the
+   `[terminal.presets.zmux]` table: write its current contents (if any) plus
+   what is missing to a temporary file in `$HCOM_DIR`, then `mv` it over
+   `config.toml`. A `terminal.active` already set stands. The rename
+   publishes a complete file in one step.
 5. Release the lock, then print the two lines.
 
 `hcom-run` uses `hcom-env --ensure`. hcom itself writes `config.toml` only
@@ -428,7 +462,7 @@ names like `nemesis-ide-013-fira`.
 | Path | Written by | Notes |
 |---|---|---|
 | `$HCOM_DIR/` | hcom (database, logs, `.tmp`) | created by `hcom-env --ensure` |
-| `$HCOM_DIR/config.toml` | `hcom-env --ensure` (preset only, when absent) | |
+| `$HCOM_DIR/config.toml` | `hcom-env --ensure` (preset and `terminal.active`, when absent) | |
 
 EVD-018 showed hcom writes nothing beside `HCOM_DIR` and nothing into a
 harness's home configuration, so these are the only paths a mailbox owns.
@@ -459,7 +493,7 @@ are not fully trusted. How jailed agents should message is open research
 | Exposure | Bound by | Residual |
 |---|---|---|
 | An agent reads or writes every message in its project | inherent: the mailbox is the feature | no message filtering; agents treat messages as data (shared-skill follow-up) |
-| hcom's PTY inject server (127.0.0.1, no authentication) lets any local process type into a host hcom agent, including a jail that shares the host network namespace | not bound by this slice | RSK-001, IMP-013; the user decides at the home switch |
+| hcom's PTY inject server (127.0.0.1, no authentication) lets any local process type into a host hcom agent, including a jail that shares the host network namespace | not bound by this slice | RSK-001, accepted by the user 2026-12-14; mitigation IMP-013, CHR-004 |
 
 <!-- doctrine:section sec-durability -->
 ## Durability
@@ -545,11 +579,12 @@ Two repositories: zmux and nix-config (the home repository, which holds
 
 | Path | Change |
 |---|---|
-| `pkgs/zmx-new/zmx-new.sh` | Split "interactive" from "in a session"; apply `ZMX_NEW_RUNNER` on the interactive path, inside or outside a session; `--detach` (lock, `cmd` proof made exact by an `env ZMX_NEW_LAUNCH=<nonce>` prefix, bounded wait, launch handle `NAME@PID-CREATED`, nothing printed on failure); `--close HANDLE` (kills NAME only while its `pid` and `created` still match); `--identity`; git-based project ID, worktree part (folded comparison) and identifier; pass `--labels "project=… id=…"` to the wrapper. |
+| `pkgs/zmx-new/zmx-new.sh` | Split "interactive" from "in a session"; apply `ZMX_NEW_RUNNER` on the interactive path, inside or outside a session; `--detach` (lock, `cmd` proof made exact by an `env ZMX_NEW_LAUNCH=<nonce>` prefix, bounded wait, launch handle `NAME@PID-CREATED`, nothing printed on failure); `--close HANDLE` (kills NAME only while its `pid` and `created` still match); `--identity`; git-based project ID, worktree part (sanitised comparison) and identifier; pass `--labels "project=… id=…"` to the wrapper. |
 | `pkgs/zmx-new/default.nix` | Substitute `@git@` and `@flock@` beside `@zmx@`. |
 | `pkgs/zmx/wrapper.sh` | `attach_labels`: caller-given `project` and `id` win over those derived from the name (today ours win). |
 | `tests/run-tests.sh`, `tests/stubs/` | New cases for the above (Verification); a `git` stub or scratch repositories for identity; the `zmx` stub learns `list` output with `cmd=`. |
 | `VOCABULARY.md` | The name form stays `<prefix>.<id>` for every caller; `zmx-new`'s prefix is the identifier and its id a number; the `project` label may differ from the prefix; caller-given labels win. |
+| `flake.nix` | Test inputs: `git` (the launcher's tests build repositories and worktrees) and `util-linux` (`flock`, for the `--detach`/`--close` lock). |
 | `README.md` | Naming table and "who names sessions" for worktrees; integrations section for hcom; `zmx-new` runner, `--detach`, `--identity`. |
 | `.doctrine/adr/003…` | A note: `zmx-new` gains a runner seam, `--detach` and `--identity`, all integration-agnostic. |
 
@@ -561,7 +596,9 @@ Two repositories: zmux and nix-config (the home repository, which holds
 | `flakes/agents/hcom-env.sh`, `hcom-run.sh` and their `.nix` (new) | The two shell tools (Launch flow, Mailbox identity, Durability). |
 | `flakes/agents/flake.nix` | Expose `packages.hcom`, `packages.hcom-env`, `packages.hcom-run`; checks for them. |
 | `flakes/features/terminal.nix` | Host profile gains `hcom`, `hcom-env`, `hcom-run`. |
-| `.config/zsh/functions.zsh` | `claude()` and `codex()` set `ZMX_NEW_RUNNER=hcom-run` on the TUI path. |
+| `flakes/overlays/agents-host.nix`, `flakes/hosts.nix` | Host-only overlay: `hcom`, `hcom-env`, `hcom-run` from the agents flake, applied after llm-agents' overlay so its `hcom` is replaced. `hosts.nix` adds it to the home module's overlays. |
+| `flakes/agents/hcom-tools-test.nix`, `hcom-env.test.sh`, `hcom-run.test.sh` | Flake checks that run the two tools' behaviour tests against a fake `hcom`. |
+| `.config/zsh/functions.zsh` | `claude()` and `codex()` set `ZMX_NEW_RUNNER=hcom-run` on the TUI path; `hcom()` routes a bare `hcom` through `hcom-env` inside a session. |
 
 The run's design-target selectors record the zmux paths; nix-config paths are
 outside this repository's tree and are listed here only. Jails
@@ -579,7 +616,7 @@ do not change (DEC-021).
 | DEC-002, VOCABULARY | revise, scoped | The one-dot form `<prefix>.<id>` stays the rule for every caller, including names such as `zmux.tests`. Two changes: the `project` label is derived from the prefix only when the caller passes none, because the wrapper now lets a caller-given `project` and `id` win; and the prefix is no longer always the project. `identifier.nn` (identifier prefix, numeric id) is `zmx-new`'s allocation convention, not a rule for other callers (DEC-014). |
 | README | revise | naming, `zmx-new` options, an hcom integration entry |
 | DEC-015 | refined by DEC-020 (since superseded); amended | derivation moves from `hcom-run` into `hcom-env`; the preset closes through `zmx-new --close {id}` with an instance handle (`NAME@PID-CREATED`) |
-| DEC-014 | amended | worktree part compared in folded form; worktrees whose admin names fold equal share an identifier |
+| DEC-014 | amended | worktree part compared in sanitised form; worktrees whose admin names sanitise equal share an identifier |
 | DEC-016 | refined here | the check runs in `hcom-env --ensure`; wording says what it establishes |
 | DEC-017, DEC-018, DEC-020 | superseded by DEC-021 | jailed agents do not join hcom (Jails) |
 | DEC-019 | revise at reconcile | "shared by host and jails" now means host only (DEC-021) |
@@ -589,11 +626,11 @@ do not change (DEC-021).
 
 | Risk | Where it is handled |
 |---|---|
-| hcom's unauthenticated inject port reachable from network-on jails | RSK-001, IMP-013; user decides at the home switch |
+| hcom's unauthenticated inject port reachable from network-on jails | RSK-001, accepted by the user 2026-12-14; mitigation IMP-013, CHR-004 |
 | hcom upstream changes behaviour on a bump | quiesce-and-upgrade rule; probes repeat on bump |
 | A human launch racing a peer open drops the human's command | accepted; same as today's human-launch race |
 | A peer's name reused before hcom closes it | instance handle; `--close` checks `pid` and `created`. A lock-free launch creating NAME between check and kill (one `zmx list` round trip) is still killed: accepted |
-| Worktree admin names that fold equal (`fix.v2`, `fix_v2`) share an identifier and tag | accepted; numbering keeps session names unique |
+| Worktree admin names that sanitise equal (`fix.v2`, `fix_v2`) share an identifier and tag | accepted; numbering keeps session names unique |
 | Same-basename repositories share a mailbox | accepted in DEC-014 |
 | Separate-git-dir and bare repositories get no worktree grouping | accepted fallback |
 | Jailed agents cannot message other agents | accepted (DEC-021); QUE-001 |
@@ -619,13 +656,13 @@ Behaviour, asserted on the argv the stubs receive:
   own; unsets `ZMX_SESSION` for the attach.
 - `--close`: kills NAME when its `pid` and `created` match; **name reuse**
   leaves the new instance alone and exits 0, both when the stub reports NAME
-  with a human launch's `cmd` and when it reports the **same `cmd`** with a
-  new `pid` and `created` (two `--detach` calls with one argv); an absent
+  with a human launch's `cmd` and when it reports the same `cmd` with a new
+  `pid` or a new `created` (the handle alone decides); an absent
   NAME exits 0 without `zmx kill`; a malformed handle exits 2.
 - `--identity` and naming: plain repository; linked worktree with absolute
   and with relative `gitdir`; `<project>-` stripping and the collision case
-  (`fix` and `repo-fix`); the folded comparison (`fix_v2` and `repo-fix.v2`
-  get distinct identifiers); the accepted fold collision (`fix.v2` and
+  (`fix` and `repo-fix`); the sanitised comparison (`fix_v2` and `repo-fix.v2`
+  get distinct identifiers); the accepted sanitising collision (`fix.v2` and
   `fix_v2` share `repo-fix_v2`, and their sessions take consecutive numbers);
   separate git dir and bare repository fall back;
   non-git, `.jj` and `.project` directories keep today's rule.

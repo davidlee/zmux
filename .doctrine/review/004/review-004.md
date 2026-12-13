@@ -98,3 +98,40 @@ ISS-005, ISS-006, IMP-012, IMP-014, QUE-001.
   yet; RSK-001 stays open.)" and "The user decides at the home-switch" with
   "RSK-001 accepted by the user 2026-12-14; mitigation IMP-013, CHR-004" -> REV
   modify.
+
+## Reconciliation Outcome
+
+User confirmed the proposed edits 2026-12-14 ("yes").
+
+### Direct edits applied
+- design.md § hcom-run steps 2-3, preset block, § Host launchers (hcom()),
+  § Mailbox identity --ensure step 4, Ownership table: terminal.active, no
+  HCOM_TERMINAL (F-1).
+- design.md § Names and labels, Code impact, Governance DEC-014 row, Open
+  risks, Verification: "folded" -> sanitised, fold_dots -> name_part; launch
+  handle and § Verification --close sentence corrected (the nonce makes each
+  launch's cmd unique; --close has only the handle); § Limit extended to
+  --detach step 7 (m4) and the orphan races (m3) (F-2).
+- design.md § Launch flow --detach/--close and § Names and labels step 3:
+  fail-closed rules and $HOME rule (F-3).
+- `doctrine slice selector add 1 flake.nix --intent design-target` (upsert
+  from scope-relevant); design.md § Code impact rows for zmux flake.nix,
+  nix-config agents-host.nix + hosts.nix, hcom-tools-test.nix and tests,
+  hcom() (F-4). Conformance --against de99897..HEAD: no undeclared code path.
+- design.md § Security posture and § Open risks: RSK-001 accepted (F-5).
+
+### Governance records
+- DEC-021 consequences (knowledge record, edited in place: REV cannot target
+  a DEC): "RSK-001 accepted by the user 2026-12-14; mitigation IMP-013,
+  CHR-004" (F-5). REV-001 was opened for this, found inapplicable, and
+  abandoned with no rows.
+
+### Follow-up / tolerated
+- F-7 IMP-015, F-8 IMP-016, F-9 CHR-005, F-10 IMP-017.
+- F-6, F-11, F-12, F-13 tolerated with rationale on the ledger. F-12: PHASE-08
+  VH-1 deferred by the user; PHASE-08 stays in_progress.
+
+Design run: still locked at rev 85; design.md now differs from its baseline
+(post-lock reconcile edit). RV-003 was already STALE.
+
+Reconcile pass complete — handoff to /close.
