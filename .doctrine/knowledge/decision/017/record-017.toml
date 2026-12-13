@@ -22,7 +22,7 @@ decided_on = "2026-12-13"
 [evidence]                      # free-text citations (supports / contradicts / notes)
 supports    = ["EVD-017", "EVD-020"]
 contradicts = []
-notes       = []
+notes       = ["Superseded by DEC-021: jails keep --unshare-pid and get no hcom; the shared PID namespace also let a jail signal any user process (trust-review-phase-06.md M3)."]
 
 [relationships]                 # verb-written edges (set by doctrine supersede)
 supersedes    = []   # record ids this one replaces (set by doctrine supersede)

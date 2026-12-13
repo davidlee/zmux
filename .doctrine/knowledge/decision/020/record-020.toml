@@ -22,7 +22,7 @@ decided_on = "2026-12-13"
 [evidence]                      # free-text citations (supports / contradicts / notes)
 supports    = []
 contradicts = []
-notes       = []
+notes       = ["Host half stands: hcom-env derives HCOM_DIR and HCOM_TAG from the session name and labels on the host, called by hcom-run (DEC-015, amended 2026-12-14). The jail half (--enrol, the jail launcher, the HCOM_DIR bind) is superseded by DEC-021 and was removed (nix-config dc844a33)."]
 
 [relationships]                 # verb-written edges (set by doctrine supersede)
 supersedes    = []   # record ids this one replaces (set by doctrine supersede)

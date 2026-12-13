@@ -21,7 +21,7 @@ decided_on = "2026-12-13"
 
 [evidence]                      # free-text citations (supports / contradicts / notes)
 supports    = []
-contradicts = []
+contradicts = ["SL-001 PHASE-06 EX-5 (failed): host hcom acts on more of HCOM_DIR than config.toml, and an atomic rename of config.toml detaches the read-only bind (trust-review-phase-06.md); superseded by DEC-021"]
 notes       = []
 
 [relationships]                 # verb-written edges (set by doctrine supersede)

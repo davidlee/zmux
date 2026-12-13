@@ -3,7 +3,7 @@ version = 1
 
 id = 19
 slug = "hcom-flakes-source-package"
-title = "hcom is a flakes package built from source, shared by host and jails"
+title = "hcom is a flakes package built from source, for the host only"
 record_kind = "decision"
 status = "accepted"
 created = "2026-12-13"
@@ -11,10 +11,10 @@ updated = "2026-12-13"
 tags = []
 
 [facet]                         # every field typed; seeded empty (captured later)
-context = "hcom 0.7.31 is installed imperatively with uv (~/.local/bin/hcom), which no jail can see. DEC-017 runs hcom inside jails, so the jail closure needs it, and host and jail hcom write the same hcom.db, so version skew between them risks the mailbox schema (inference; migration behaviour unchecked)."
-choice = "~/flakes packages hcom from upstream aannoo/hcom source with rustPlatform, pinned in the flake, with HCOM_DISABLE_UPDATE set. The host shim and the hcom-enabled jails use that one package; the uv install is retired. If the source build is not straightforward, the user takes it over; the fallback is packaging the manylinux wheel with autoPatchelf."
+context = "hcom 0.7.31 is installed imperatively with uv (~/.local/bin/hcom), which no jail can see. DEC-017 runs hcom inside jails, so the jail closure needs it, and host and jail hcom write the same hcom.db, so version skew between them risks the mailbox schema (inference; migration behaviour unchecked). (DEC-017 is superseded by DEC-021: no jail runs hcom, so the jail half of this context no longer applies.)"
+choice = "~/flakes packages hcom from upstream aannoo/hcom source with rustPlatform, pinned in the flake, with HCOM_DISABLE_UPDATE set. The host uses that one package (hcom, hcom-env and hcom-run on PATH, the shim's hcom by store path), injected by overlays/agents-host.nix after llm-agents' overlay so that it replaces llm-agents' own hcom; the uv install is retired. Jails get no hcom (DEC-021). If the source build is not straightforward, the user takes it over; the fallback is packaging the manylinux wheel with autoPatchelf. (Amended 2026-12-14 in SL-001 PHASE-08: host only, per DEC-021. The source build landed, linking nixpkgs' aws-lc and sqlite; the wheel fallback was not needed.)"
 alternatives = ["Package the prebuilt manylinux wheel (binary blob; bumps only by wheel)", "uv on the host plus a nix package in jails (version skew on the shared mailbox)"]
-rationale = "One pinned version for every writer of the mailbox, upgrades owned by nix, and the jail closure gets hcom for free."
+rationale = "One pinned version for every writer of the mailbox, and upgrades owned by nix."
 consequences = ["A new package in ~/flakes (cross-repo work for SL-001).", "hcom self-update is disabled; upgrades are flake bumps.", "IDE-005 links msoutole/hcom; the package follows upstream aannoo/hcom per the wheel metadata."]
 decided_by = "user"
 decided_on = "2026-12-13"
