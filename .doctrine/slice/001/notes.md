@@ -69,7 +69,7 @@ probe:
 
 ## Harvest
 <!-- single-copy: updated in place each harvest; ids only, never restated content -->
-fresh-as-of: 2026-12-13 · plan (design locked, run rev 78) · 03336a4 + uncommitted
+fresh-as-of: 2026-12-13 · plan authored and reviewed; phases materialised · f633cba
 
 ### Produced
 - SL-001 scoped from IDE-005; research round 1 (4 threads) in research/ (gitignored)
@@ -80,14 +80,16 @@ fresh-as-of: 2026-12-13 · plan (design locked, run rev 78) · 03336a4 + uncommi
 - RV-002 design review: concluded, disposed conducted; F-1 answered (route probe), rest verified
 - IDE-007 hcom relay devices for jails; IMP-011 zmx-state relay for pox
 - QUOTIENT-META.md (repo root) — quotient confinement notes
-- all uncommitted: slice, design.md, knowledge records, backlog, memory, notes, QUOTIENT-META.md; user's IDE-005/README/IDE-006 edits also pending
+- plan.toml/plan.md: 9 phases (PHASE-09 first), Opus-reviewed, committed
+- records committed in de99897; user's IDE-005/README/IDE-006 edits still pending
 
 ### Learned
 - mem.pattern.zmux.probing-hcom — scratch setup and traps for hcom probes
 - EVD-016..EVD-020 — probe results
 
 ### Open
-- RV-002 F-1 (route probe): the plan must carry its criterion on the phase implementing zmx-new --detach/--close; raiser verifies after phases exist
+- RV-002 F-1 (route probe): criterion transcribed as PHASE-03 EX-1; raiser verification pending (fresh Codex thread)
+- ZMX_NEW_RUNNER leaks into the session environment: whether zmx-new unsets it is undecided (plan.md Notes)
 - Jail phase gates (design § Jails): --unshare-user in real launcher, runtime --unshare-pid, host-action boundary in HCOM_DIR (also pox), Claude replies + state in a real jail
 - Operator host check (design § Verification, IDE-005 procedure)
 - Revisions owed at implementation: ADR-003 note, DEC-002/VOCABULARY scoped revision, README (design § Governance impact)
