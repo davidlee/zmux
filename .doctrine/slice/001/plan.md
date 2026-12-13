@@ -8,10 +8,10 @@ authored in the TOML. Use this for the plan's rationale and sequencing.
 ## Overview
 
 Nine phases across two repositories. PHASE-09 and PHASE-01..03 change zmux and are tested
-by its argv suite (`tests/run-tests.sh` with stubs). PHASE-04..07 change
-nix-config (`~/flakes`, `~/.config/zsh`, `~/nushell/mod/pi-dev`) and are tested
-by flake checks plus live checks. PHASE-08 runs the operator host check and
-closes the records.
+by its argv suite (`tests/run-tests.sh` with stubs). PHASE-04..06 change
+nix-config (`~/flakes`, `~/.config/zsh`) and are tested by flake checks plus
+live checks. PHASE-07 is cut (DEC-021). PHASE-08 runs the operator host check
+and closes the records.
 
 ```
 zmux                                  nix-config
@@ -20,9 +20,8 @@ PHASE-01 identity + naming  │                     │
 PHASE-02 runner seam        │                     │
 PHASE-03 --detach/--close ──┴─ [user: just ship + home switch] ─┤
                                       PHASE-05 hcom-env, hcom-run, zsh launchers
-                                      PHASE-06 jail option (scratch) + jail gates
-                       [user: push nix-config + re-lock dev-envs]
-                                      PHASE-07 shorthands + pox (pox cuttable)
+                                      PHASE-06 remove jail enrolment (DEC-021)
+                                      PHASE-07 cut (DEC-021)
                      PHASE-08 operator host check + records
 ```
 
@@ -49,15 +48,24 @@ PHASE-03 --detach/--close ──┴─ [user: just ship + home switch] ─┤
   source build needs a debugging loop, the user takes it over (design §
   Packaging). Isolating it keeps that from blocking the shell tools'
   authoring, though PHASE-05 needs it to finish.
-- **Jails: build, gate, then wire.** Per the slice brief, PHASE-06 builds the
-  maker option as a scratch variant behind an impure environment flag and runs
-  the four jail gates. Only PHASE-07 changes the shorthands. A failed
-  `--unshare-pid` gate stops the slice for /consult (IDE-007's route).
-- **pox last within PHASE-07**, so cutting it leaves nothing half-done.
-- **Operator host check last**: it needs a host agent, a jailed agent and a
-  detached peer, so every path must exist.
+- **Jails: build, gate, then wire** was the original shape: PHASE-06 built the
+  maker option as a scratch variant and ran the jail gates, and PHASE-07 would
+  have wired the shorthands and pox. The host-action boundary gate failed
+  (`trust-review-phase-06.md`), and the user ruled DEC-021: jailed agents do
+  not join hcom. PHASE-06 now removes the enrolment code; PHASE-07 is cut,
+  its id kept. Building behind a scratch flag first is what made the cut
+  clean: no shorthand had changed.
+- **Operator host check last**: it needs host agents and a detached peer, so
+  every host path must exist.
 
 ## Notes
+
+- **Revision for DEC-021 (2026-12-13).** PHASE-06 rescoped (new EX-9, EX-10,
+  VA-2, VA-3; EX-2 and VA-1 kept; the original EX-1, EX-3..EX-8, VT-1, VT-2
+  and VH-1 retired, never reused). PHASE-07 cut: objective states the cut, no
+  criteria. PHASE-05 EX-1 and VT-1 lose `--enrol` and `config.env`. PHASE-08
+  drops the jailed agent and sweeps DEC-021 with the superseded DEC-017,
+  DEC-018, DEC-020 and the host-only DEC-019.
 
 - **Plan review (Opus, 2026-12-13).** 16 findings, all accepted: PHASE-01
   split (PHASE-09); git/flock/date/sleep build and test plumbing; `--detach`

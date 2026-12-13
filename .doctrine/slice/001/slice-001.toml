@@ -86,6 +86,12 @@ descriptor = "jail environ visibility without a PID namespace"
 target = "EVD-020"
 
 [[relation]]
+label = "references"
+role = "concerns"
+descriptor = "user ruling: jailed agents leave hcom; objective 7 out of scope"
+target = "DEC-021"
+
+[[relation]]
 label = "related"
 target = "IDE-006"
 
@@ -96,6 +102,10 @@ target = "IDE-007"
 [[relation]]
 label = "related"
 target = "IMP-011"
+
+[[relation]]
+label = "related"
+target = "QUE-001"
 
 # STRUCTURAL relations are uniform `[[relation]]` rows, never a typed
 # `[relationships]` axis. Slices carry no typed STRUCTURAL

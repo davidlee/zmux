@@ -21,8 +21,9 @@ LEG A (unattended)                                    USER GATE
   C4  PHASE-03 (+ F-1 re-verify)   (zmux)          ├─▶ push nix-config,
   C5  PHASE-05 code + checks       (nix-config)    │   re-lock dev-envs
   C6  PHASE-06 code + agent gates  (nix-config)  ──┘
-                                                       LEG B (unattended, then user)
-                                                         C7  PHASE-07
+                                                       C7  DEC-021 rescope: records,
+                                                           PHASE-06 removal, PHASE-07 cut
+                                                       LEG B (after the user gate)
                                                          C8  PHASE-08 records sweep
                                                          user: operator host check
                                                          → /audit SL-001
@@ -186,12 +187,33 @@ enrolled jails their own netns, upstream auth, or drop jailed enrolment;
 IDE-007). The inject-server exposure also bears on PHASE-05's host rollout
 (home-switch puts host agents under hcom). EX-6 untouched.
 
-**PHASE-07.** Needs the user's nix-config push and dev-envs re-lock, or
-live checks built with `--override-input agents path:/home/david/flakes/agents`.
-pox is cuttable: if it drags, cut, record, backlog.
+*C7 outcome (2026-12-13): DEC-021 rescope; PHASE-06 `completed`, PHASE-07
+cut (`completed`, no work).* Records revised: slice-001.md (objective 7 out
+of scope, User Impact, non-goals, follow-ups; links to DEC-021 and QUE-001),
+design.md (§ Jails reduced to "unchanged, and why"; enrolment contract, pox,
+jail posture rows and jail risks removed; inject-port row kept as
+RSK-001/IMP-013), plan.toml/plan.md (PHASE-06 rescoped with new ids, PHASE-07
+cut in place, PHASE-05 EX-1/VT-1 and PHASE-08 adjusted). The design run went
+locked → reviewing (rev 79) and adopted the revision (rev 80); it relocks
+only on the user's acts (section reviews, RV-003 disposition,
+`design-accepted`). nix-config dc844a33 removes a2d0cb92's enrolment code
+(jail files back to their 88a9617c content) and PHASE-05's jail-only surface
+(hcom-env --enrol, JAIL_HCOM_ENROL, config.env). EX-2: dev-envs drvPaths
+identical to drvpaths-before.txt; agents `nix flake check` green with the
+zmux override (hcom-env 18, hcom-run 6 cases); `just gate` green except the
+known `bin/dev-checkouts-test` (orrery), rest run by hand. Cost: one pi run,
+$0.015.
 
-**PHASE-08.** Records sweep (VA) by Opus or the sub-orchestrator; the
-operator host check (VH-1) is the user's.
+**PHASE-07.** Cut by DEC-021; nothing to do.
+
+**PHASE-08 (leg B, after the user gate).** EN-1 needs only PHASE-09 and
+PHASE-01..06 complete plus the user's ship and home switch: PHASE-04 VH-1 and
+PHASE-05 VH-1/VH-2 close first (user). Then the records sweep (VA-1) by Opus
+or the sub-orchestrator: README hcom entry, DEC-014/015/016, DEC-019 as host
+only, DEC-021 with the superseded DEC-017/018/020, IDE-005 consumed, and the
+stale design wording listed in notes § Harvest → Open. The operator host
+check (VH-1, host agents and a detached peer, no jailed agent) is the
+user's. The hcom-env/hcom-run checks join `just test` after the ship (C5).
 
 ## Probe and live-check rules (user)
 

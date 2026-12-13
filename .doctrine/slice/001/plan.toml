@@ -171,14 +171,14 @@ entrance_criteria = [
   { id = "EN-2", text = "PHASE-04 complete (hcom-env and hcom-run name hcom by store path)" },
 ]
 exit_criteria = [
-  { id = "EX-1", text = "hcom-env shell tests pass: label precedence; unlabelled and undotted sessions take the directory's values; a mismatch prints one line and keeps the label's project; no ZMX_SESSION exits 1; output lines parse with `IFS== read`; two concurrent --ensure calls leave one complete config.toml with one zmux table; config.env created empty; the scope warning wording; --enrol exports JAIL_HCOM_ENROL=1 only with `-- CMD…`" },
+  { id = "EX-1", text = "hcom-env shell tests pass: label precedence; unlabelled and undotted sessions take the directory's values; a mismatch prints one line and keeps the label's project; no ZMX_SESSION exits 1; output lines parse with `IFS== read`; two concurrent --ensure calls leave one complete config.toml with one zmux table; the scope warning wording. (Revised for DEC-021: the --enrol flag and the empty config.env, which existed only for jails, are removed)" },
   { id = "EX-2", text = "hcom-run tests pass: no ZMX_SESSION, or no identity, execs TOOL ARGS unchanged with one stderr line; otherwise exports HCOM_DIR, HCOM_TAG and HCOM_TERMINAL=zmux and execs `hcom TOOL --run-here --go -- ARGS` (Codex --no-daemon passes through)" },
   { id = "EX-3", text = "~/flakes/agents/flake.nix exposes packages.hcom-env and packages.hcom-run and runs their tests as checks; `nix flake check` on ~/flakes/agents passes. Test seams: the .nix files take hcom as an argument so the check passes a fake; the cgroup path the scope check reads is injectable, so both scope branches are tested; zmx (get) is a stub on PATH and zmx-new is the real one from the zmux input" },
   { id = "EX-5", text = "hcom-env and hcom-run reach the host pkgs set through the agents overlay, as hcom does (PHASE-04 EX-2)" },
   { id = "EX-4", text = "~/.config/zsh/functions.zsh: claude() and codex() (TUI branch only) set ZMX_NEW_RUNNER=hcom-run per call; ~/flakes/features/terminal.nix adds hcom-env and hcom-run" },
 ]
 verification = [
-  { id = "VT-1", expects = "hcom-env behaviour cases (EX-1)", test_file = "/home/david/flakes/agents/hcom-env.test.sh", keywords = ["--ensure", "--enrol", "IFS== read", "config.env", "terminal.presets.zmux"], waived = false },
+  { id = "VT-1", expects = "hcom-env behaviour cases (EX-1)", test_file = "/home/david/flakes/agents/hcom-env.test.sh", keywords = ["--ensure", "IFS== read", "terminal.presets.zmux"], waived = false },
   { id = "VT-2", expects = "hcom-run behaviour cases (EX-2)", test_file = "/home/david/flakes/agents/hcom-run.test.sh", keywords = ["--run-here", "HCOM_TERMINAL", "ZMX_SESSION"], waived = false },
   { id = "VT-3", expects = "host launchers set the runner", test_file = "/home/david/.config/zsh/functions.zsh", keywords = ["ZMX_NEW_RUNNER=hcom-run"], waived = false },
   { id = "VH-1", text = "Host live check (CON-003, recorded as evidence): after a profile switch, `claude` and `codex` from the host register in the project mailbox with the intended tag; zmux state hooks still fire" },
@@ -189,61 +189,40 @@ requirements = []
 
 [[phase]]
 id        = "PHASE-06"
-name      = "Jail maker hcom option and jail gates"
+name      = "Remove the jail enrolment code; jails unchanged"
 objective = """
-makeJailedAgent gains hcom ? false (design § Jails, Nix jailed-agents): hcom in the \
-closure; --unshare-pid moved from jail.nix's static line (share-ns \"pid\") to runtime \
-arguments on every non-enrolled launch; an add-runtime enrolment fragment (alias check, \
-config files present, binds, --setenv) when JAIL_HCOM_ENROL=1. jail.nix's entry is static \
-(after `--`; runtime args land before it), so the jail's entry becomes a small dispatcher \
-that runs `hcom <tool> --run-here --go -- …` only when a value set by the enrolment \
-fragment is present (bwrap clears the environment, so nothing ambient can set it), and \
-the plain harness otherwise. It is built first as a scratch variant selected by an impure \
-environment flag; no shorthand changes. The jail gates run in this phase."""
+Rescoped by DEC-021 (user, 2026-12-13): jailed agents do not join hcom. The jail \
+enrolment code landed for the original objective (nix-config a2d0cb92: makeJailedAgent's \
+hcom option and entry dispatcher, the dev-envs scratch flag, agents/hcom-jail-test, the \
+hcom-probe test jail) is removed, and so is PHASE-05's jail-only surface (hcom-env \
+--enrol, JAIL_HCOM_ENROL handling, the empty config.env). Jails stay exactly as before \
+SL-001, --unshare-pid included (design § Jails). Original objective and its failed EX-5 \
+gate: trust-review-phase-06.md and the slice notes."""
 entrance_criteria = [
-  { id = "EN-1", text = "PHASE-05 complete (the scratch variant's runner is hcom-env --ensure --enrol)" },
+  { id = "EN-1", text = "PHASE-05 code-complete (hcom-env and hcom-run landed)" },
 ]
 exit_criteria = [
-  { id = "EX-1", text = "Fake-bwrap cases pass: enrolled argv has no --unshare-pid, keeps --unshare-user, binds HCOM_DIR then config.toml and config.env read-only (in that order), sets HCOM_DIR, HCOM_TAG and the dispatcher's marker; non-enrolled argv has --unshare-pid and no marker; an ambient HCOM_DIR without JAIL_HCOM_ENROL changes nothing; JAIL_HCOM_ENROL is unset before bwrap" },
-  { id = "EX-7", text = "Alias check: compares realpaths of HCOM_DIR against every read-write mount (the project directory and read-write workspace deps, static and runtime); the enrolment fragment runs after every fragment that adds a read-write bind; HCOM_DIR under one, directly or through a symlink, falls back to not enrolled with one stderr line" },
-  { id = "EX-8", text = "Dispatcher unit test: with the marker it execs `hcom <tool> --run-here --go -- ARGS` (Codex --no-daemon passes through); without it, the plain harness with ARGS" },
-  { id = "EX-2", text = "With the flag unset, the dev-envs shorthands' derivations are unchanged" },
-  { id = "EX-3", text = "Gate: the real launcher keeps --unshare-user (from jail.nix defaults) for enrolled and non-enrolled launches" },
-  { id = "EX-4", text = "Gate: runtime --unshare-pid works in the real launcher. If jail.nix cannot do it, stop and /consult (design § Open risks: IDE-007's route)" },
-  { id = "EX-5", text = "Gate: host-action boundary. Every file in HCOM_DIR that host-side hcom reads as configuration or acts on (beyond config.toml and config.env, e.g. launch requests in hcom.db) is listed and either made read-only or recorded as accepted; this also covers pox" },
-  { id = "EX-6", text = "Gate: in a real scratch jail, Claude replies and Claude and Codex state labels work (EVD-018's open item); recorded as evidence" },
+  { id = "EX-9", text = "No jail enrolment code remains in nix-config: no hcom option, dispatcher, scratch flag, hcom-jail-test or hcom-probe jail; hcom-env has no --enrol and sets no JAIL_HCOM_ENROL; nothing reads JAIL_HCOM_ENROL" },
+  { id = "EX-2", text = "The dev-envs shorthands' derivations (devShell and packages, overrides project=stub, agents=path) are identical to the pre-SL-001 baseline (.doctrine/state/slice/001/drvpaths-before.txt, taken at nix-config 88a9617c)" },
+  { id = "EX-10", text = "The agents flake checks are green, jailed-agents and hcom-env/hcom-run included (`nix flake check` on ~/flakes/agents with the zmux override for local checks)" },
 ]
 verification = [
-  { id = "VT-1", expects = "fake-bwrap cases for enrolled and non-enrolled argv (EX-1)", test_file = "/home/david/flakes/agents/jailed-agents-test.nix", keywords = ["JAIL_HCOM_ENROL", "--run-here", "HCOM_DIR"], waived = false },
-  { id = "VT-2", expects = "maker option present", test_file = "/home/david/flakes/agents/jailed-agents.nix", keywords = ["hcom ? false", "share-ns"], waived = false },
-  { id = "VA-1", text = "EX-2: shorthand drvPaths compared with the flag unset before and after the change" },
-  { id = "VH-1", text = "Jail gates EX-3..EX-6 run by hand (CON-003), probe rules as for SL-001 (cheap models, scratch homes, no live credentials copied, scratch zmx sessions cleaned up); recorded as evidence" },
+  { id = "VA-2", text = "EX-9: grep of ~/flakes/agents and ~/flakes/dev-envs for enrol, JAIL_HCOM, hcomPackage, hcom-probe and HCOM_SCRATCH finds nothing" },
+  { id = "VA-1", text = "EX-2: drvPaths compared against the baseline" },
+  { id = "VA-3", text = "EX-10: agents flake checks and `just gate` run on the host" },
 ]
 specs        = []
 requirements = []
 
 [[phase]]
 id        = "PHASE-07"
-name      = "Jail shorthands and pox --with hcom"
+name      = "Cut by DEC-021 (was: jail shorthands and pox --with hcom)"
 objective = """
-dev-envs builds jpi, jcl and jcx with hcom = true and ZMX_NEW_RUNNER='hcom-env --ensure \
---enrol --' (design § Jails, Nix jailed-agents); jsh is unchanged. pox gains --with hcom \
-(design § Jails, pox). pox is the first thing to cut if scope must shrink."""
-entrance_criteria = [
-  { id = "EN-1", text = "PHASE-06 gates EX-3..EX-6 passed and recorded" },
-  { id = "EN-2", text = "Before the live checks: dev-envs locks agents from GitHub, so the user pushes nix-config and re-locks dev-envs (or the live checks build with `--override-input agents path:/home/david/flakes/agents`; the phase sheet says which)" },
-]
-exit_criteria = [
-  { id = "EX-1", text = "jpi, jcl and jcx set the runner per call and use hcom-enabled jails; `jcx exec …`, print mode and --help get no runner and today's jail (with --unshare-pid); dev-envs evaluates; jailed-agents checks green" },
-  { id = "EX-2", text = "The impure scratch flag from PHASE-06 is removed, or kept with a stated reason in notes" },
-  { id = "EX-3", text = "pox --with hcom in a session: runs hcom-env --ensure, performs the alias check, the three binds, both --setenv, no --unshare-pid, and runs `hcom pi --run-here --go --` inside; without ZMX_SESSION prints one stderr line and runs pox as today. If cut, record the cut in notes and a backlog item" },
-]
-verification = [
-  { id = "VT-1", expects = "shorthands wired to the runner", test_file = "/home/david/flakes/dev-envs/flake.nix", keywords = ["hcom-env --ensure --enrol --"], waived = false },
-  { id = "VT-2", expects = "pox exposure flag", test_file = "/home/david/nushell/mod/pi-dev/mod.nu", keywords = ["hcom-env --ensure", "--run-here"], waived = false },
-  { id = "VH-1", text = "Live: jcl, jcx and jpi in a session register in the project mailbox with the intended tag; a host agent and a jailed agent exchange a message; `jcx exec` stays non-enrolled" },
-  { id = "VH-2", text = "Live: pox --with hcom joins the mailbox (unless cut)" },
-]
+Cut by DEC-021 (user, 2026-12-13): jailed agents do not join hcom, so no shorthand or \
+pox change is made. The id is kept; nothing is to be done. Follow-ups: QUE-001, IDE-008."""
+entrance_criteria = []
+exit_criteria = []
+verification = []
 specs        = []
 requirements = []
 
@@ -253,16 +232,17 @@ id        = "PHASE-08"
 name      = "Operator host check and governance close-out"
 objective = """
 Run the operator host check (design § Verification, Live checks; IDE-005's full \
-procedure) with a host agent, a jailed agent and a detached peer, and record it as \
-evidence. Bring the remaining records in line (design § Governance impact): README hcom \
-integration entry; DEC-014, DEC-015, DEC-016, DEC-017 and DEC-020 match the code; \
+procedure) with host agents (Claude Code and Codex) and a detached peer, and record it \
+as evidence; no jailed agent (DEC-021). Bring the remaining records in line (design § \
+Governance impact): README hcom integration entry; DEC-014, DEC-015, DEC-016 and DEC-019 \
+match the code; DEC-021 and the superseded DEC-017, DEC-018, DEC-020 read consistently; \
 IDE-005 consumed."""
 entrance_criteria = [
-  { id = "EN-1", text = "PHASE-09 and PHASE-01..07 complete (PHASE-07's pox part may be cut); the host runs the shipped zmux and nix-config (home switched after the last ship)" },
+  { id = "EN-1", text = "PHASE-09 and PHASE-01..06 complete (PHASE-07 cut by DEC-021); the host runs the shipped zmux and nix-config (home switched after the last ship)" },
 ]
 exit_criteria = [
   { id = "EX-1", text = "Operator host check passes and is recorded as evidence: a running turn continues, an idle recipient wakes, every message sent before, during and after an Orrery restart is delivered once; sessions reattach; Codex wakes with the real CODEX_HOME. If it fails, stop and /consult (DEC-013 fallback re-scopes the slice)" },
-  { id = "EX-2", text = "README integrations section has the hcom entry; DEC-014..DEC-017 and DEC-020 read consistently with the landed code; IDE-005 marked consumed" },
+  { id = "EX-2", text = "README integrations section has the hcom entry; DEC-014, DEC-015, DEC-016 and DEC-019 (host only) read consistently with the landed code; DEC-021 and the superseded DEC-017, DEC-018, DEC-020 are consistent with each other and the code; IDE-005 marked consumed" },
 ]
 verification = [
   { id = "VH-1", text = "Operator host check (EX-1), by the user" },

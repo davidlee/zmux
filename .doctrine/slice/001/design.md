@@ -6,8 +6,8 @@
 Today each interactive agent harness (Claude Code, Codex, Pi) runs alone in
 its own zmx session. Agents in the same project cannot find or message one
 another. After this slice, an interactive harness started from a host
-launcher (`claude`, `codex`) or from a jail shorthand (`jcl`, `jcx`, `jpi`,
-`pox`) joins an **hcom mailbox** shared by everything in its project. hcom
+launcher (`claude`, `codex`) joins an **hcom mailbox** shared by everything
+in its project. Jailed agents do not join (DEC-021; see Jails). hcom
 ("hook-comms") is an outside tool. It registers each agent, delivers messages
 through the harness's own hooks, and wakes an idle agent when a message
 arrives.
@@ -31,10 +31,8 @@ relay or roster (ADR-001), so hcom and its state stay outside zmux.
 |---|---|---|
 | `zmx` wrapper (session lifecycle, labels, scope) | zmux | no |
 | `zmx-new` (names a session, runs a command in it, optional runner prefix, `--identity`) | zmux | no |
-| hcom package, `hcom-env` (mailbox from the session), `hcom-run` (host shim), jail maker's hcom option | nix-config `flakes/agents/` | yes |
-| `dev-envs` shorthands (`jcl`, `jcx`, `jpi`) | nix-config `flakes/dev-envs/` | yes |
+| hcom package, `hcom-env` (mailbox from the session), `hcom-run` (host shim) | nix-config `flakes/agents/` | yes |
 | host launchers (`claude`, `codex`) | nix-config `.config/zsh/functions.zsh` | no; they name `hcom-run` as a runner |
-| `pox` thin jail | nix-config `nushell/mod/pi-dev/` | yes |
 
 nix-config is the home repository (`davidlee/nix-config`); `flakes/`,
 `nushell/` and `.config/zsh/` are subtrees of it. So the change spans two
@@ -44,40 +42,26 @@ repositories: zmux and nix-config.
 flowchart LR
   subgraph host[Host]
     fn["claude / codex<br/>(zsh functions)"] --> zn[zmx-new]
-    sh["jcl / jcx / jpi<br/>(dev-envs)"] --> zn
     zn -->|"session identifier.nn<br/>labels project, id"| sess[(zmx session)]
-    sess -->|"host: ZMX_NEW_RUNNER=hcom-run"| hr[hcom-run]
-    sess -->|"jail shorthand:<br/>ZMX_NEW_RUNNER=hcom-env --ensure --enrol"| he[hcom-env]
-    he -->|"exec, HCOM_DIR, HCOM_TAG,<br/>JAIL_HCOM_ENROL=1"| jl[jail launcher]
-    hr --> he
+    sess -->|"ZMX_NEW_RUNNER=hcom-run"| hr[hcom-run]
+    hr --> he[hcom-env]
     hr --> hc1["hcom TOOL"]
     mb[("mailbox<br/>~/.local/state/hcom/&lt;project&gt;/.hcom")]
     hc1 --> mb
   end
-  subgraph jail[Jail: bwrap, shares host PID namespace]
-    hc2["hcom TOOL"] --> h2[harness]
-  end
-  jl -->|"bwrap; HCOM_DIR bound rw,<br/>config.toml, config.env ro"| hc2
-  hc2 --> mb
   hc1 --> h1[harness]
 ```
 
-The diagram shows the two entry paths of the host launchers and the nix
-jails converging on one mailbox per project; pox enters differently and is
-covered in the Jails section. Both paths shown start in a zmx session, usually
-one `zmx-new` creates. On the
-host, `zmx-new` runs the harness through a runner, `hcom-run`. For a jail shorthand
-the runner is `hcom-env` itself: it derives the mailbox on the host and execs
-the jail launcher, which starts the jail where hcom and the harness run
-together. Both derive the mailbox the same way, through
-`hcom-env`, from the session's name and labels (Mailbox identity covers
-sessions that predate this slice). The arrows into the mailbox are file
-access: hcom keeps its state in an SQLite database under `HCOM_DIR`.
+A host launch starts in a zmx session, usually one `zmx-new` creates.
+`zmx-new` runs the harness through a runner, `hcom-run`, which derives the
+mailbox through `hcom-env` from the session's name and labels (Mailbox
+identity covers sessions that predate this slice). The arrow into the mailbox
+is file access: hcom keeps its state in an SQLite database under `HCOM_DIR`.
 
 ### What stays out
 
-- A private PID namespace for hcom-enabled jails (IDE-007).
-- zmux state labels from pox (IMP-011).
+- Jailed agents in hcom (DEC-021; QUE-001): the nix jailed-agents and pox
+  stay exactly as before this slice.
 - Orrery view integration (IDE-006) and a shared messaging skill.
 - Any relay or delivery process beyond hcom's local delivery.
 
@@ -261,7 +245,7 @@ codex() {
 ```
 
 `command claude` and `command codex` stay the raw bypass. Bare `pi` gets no
-host function: Pi runs jailed (Jails).
+host function: Pi runs jailed, and jails stay out of hcom (Jails).
 
 ### Sequence
 
@@ -377,11 +361,9 @@ It is the one implementation of this rule that other tools call.
 
 ### `hcom-env`
 
-`hcom-env [--ensure] [--enrol] [-- CMD…]`, in nix-config, turns a session
+`hcom-env [--ensure] [-- CMD…]`, in nix-config, turns a session
 into a mailbox. Without `-- CMD…` it prints the two values. With it, it exports
-them and execs `CMD…`, like `env`; `--enrol` also exports `JAIL_HCOM_ENROL=1`,
-the one signal a jail launcher acts on (Jails). That form is a runner for
-`ZMX_NEW_RUNNER`, so it runs only on `zmx-new`'s interactive path.
+them and execs `CMD…`, like `env`.
 
 **Input.** `ZMX_SESSION`, and the session's labels from `zmx get`.
 
@@ -416,22 +398,20 @@ HCOM_TAG=nemesis-ide-013
 refused. Callers read the lines with `IFS== read`, never `eval`.
 
 **`--ensure`.** After deriving, make the mailbox ready, as one serialised
-operation, so a host start and a jail start in the same project cannot both
+operation, so two starts in the same project cannot both
 write the preset or start against a partial file:
 
 1. `mkdir -p` the project directory `…/hcom/<project>` (mode 0700).
 2. Take an exclusive `flock` on `…/hcom/<project>/ensure.lock`.
 3. `mkdir -p "$HCOM_DIR"` (mode 0700).
-4. Create `$HCOM_DIR/config.env` empty if absent (a jail binds it read-only,
-   so it must exist). If `$HCOM_DIR/config.toml` has no `[terminal.presets.zmux]` table: write
+4. If `$HCOM_DIR/config.toml` has no `[terminal.presets.zmux]` table: write
    its current contents (if any) plus the preset to a temporary file in
    `$HCOM_DIR`, then `mv` it over `config.toml`. The rename publishes a
    complete file in one step.
 5. Release the lock, then print the two lines.
 
-`hcom-run` and the jail shorthands' runner both use `hcom-env --ensure`, so
-`config.toml` and `config.env` exist before a jail binds them read-only (DEC-018). hcom itself writes
-`config.toml` only through `hcom config`, which nothing in this design calls.
+`hcom-run` uses `hcom-env --ensure`. hcom itself writes `config.toml` only
+through `hcom config`, which nothing in this design calls.
 
 ### Addressing
 
@@ -448,8 +428,7 @@ names like `nemesis-ide-013-fira`.
 | Path | Written by | Notes |
 |---|---|---|
 | `$HCOM_DIR/` | hcom (database, logs, `.tmp`) | created by `hcom-env --ensure` |
-| `$HCOM_DIR/config.toml` | `hcom-env --ensure` (preset only, when absent) | read-only inside jails (DEC-018) |
-| `$HCOM_DIR/config.env` | nobody (created empty) | read-only inside jails: environment values outrank `config.toml`, so it could set `HCOM_TERMINAL` to a host command |
+| `$HCOM_DIR/config.toml` | `hcom-env --ensure` (preset only, when absent) | |
 
 EVD-018 showed hcom writes nothing beside `HCOM_DIR` and nothing into a
 harness's home configuration, so these are the only paths a mailbox owns.
@@ -457,135 +436,30 @@ harness's home configuration, so these are the only paths a mailbox owns.
 <!-- doctrine:section sec-jails -->
 ## Jails
 
-Two jail kinds run agents. The **nix jailed-agents** (`flakes/agents/jailed-agents.nix`,
-reached through the `dev-envs` shorthands `jpi`, `jcl`, `jcx`) are the primary
-target. **pox** (`nushell/mod/pi-dev`) is a thin bubblewrap jail for Pi and the
-first thing to cut if scope must shrink. Both follow the same contract.
+Jails are unchanged by this slice (DEC-021). The nix jailed-agents
+(`flakes/agents/jailed-agents.nix`, reached through the `dev-envs`
+shorthands `jpi`, `jcl`, `jcx`) and pox (`nushell/mod/pi-dev`) keep today's
+bubblewrap jail, `--unshare-pid` included. They get no hcom in their closure,
+no `HCOM_DIR` bind and no enrolment. A jailed agent cannot message other
+agents.
 
-### The contract for an hcom-enabled jail
-
-**When to enrol.** Only on `zmx-new`'s interactive path. The jail shorthands
-set `ZMX_NEW_RUNNER='hcom-env --ensure --enrol --'`, so for an interactive
-launch the launcher runs with `HCOM_DIR`, `HCOM_TAG` and `JAIL_HCOM_ENROL=1`
-already exported, derived on the host (DEC-020). `jcx exec …`, print mode,
-`--help` and non-terminal calls get no runner, so no signal, and keep today's
-jail. The launcher enrols iff `JAIL_HCOM_ENROL=1`; it unsets that variable
-before bubblewrap, so nothing the agent starts inherits it. An ambient
-`HCOM_DIR` (for example from an hcom agent that runs `jcx exec`) is ignored
-and not passed into a non-enrolled jail.
-
-**Not enrolled:** the jail is exactly today's, `--unshare-pid` included.
-
-**Enrolled:** two checks on the host, then additions to bubblewrap.
-
-1. `HCOM_DIR` must not lie under any path the jail mounts read-write (the
-   project directory, read-write workspace deps). Otherwise the jail could
-   reach the mailbox's config through that alias, so print one stderr line and
-   start the jail not enrolled.
-2. `$HCOM_DIR/config.toml` and `$HCOM_DIR/config.env` must exist (the runner's
-   `--ensure` made them).
-
-| Addition | Why |
-|---|---|
-| no `--unshare-pid` (enrolled launches only) | host-side hcom checks an agent's PID; a private namespace gets it reaped (DEC-017, EVD-017) |
-| `--unshare-user` kept | with its own user namespace the jail cannot read other processes' environments (EVD-020) |
-| `--bind $HCOM_DIR $HCOM_DIR` | the mailbox at its host path, so host and jail name one database |
-| `--ro-bind` of `config.toml` and `config.env` over it, after the line above | both are host-executed configuration; the jail must not rewrite them (DEC-018) |
-| `--setenv HCOM_DIR …`, `--setenv HCOM_TAG …` | values from the runner |
-| hcom in the jail's closure | the shared flakes package (DEC-019) |
-| run `hcom <harness> --run-here --go -- <args>` instead of `<harness> <args>` | hcom must run where the harness runs, since its per-run hooks load in the harness process |
-
-Everything else stays: other namespaces, the persisted home, hidden paths,
-the zmx-state relay. The mailbox binds are runtime arguments, so they follow
-the persisted-home bind and land on top of it: inside the jail, the host's
-mailbox path shows the host's mailbox, not the persisted home's.
-
-```mermaid
-flowchart LR
-  subgraph hostside[Host, inside the zmx session]
-    E["runner: hcom-env --ensure --enrol"] -->|"1: HCOM_DIR, HCOM_TAG,<br/>JAIL_HCOM_ENROL=1"| L[jail launcher]
-    R[zmx-state relay listener]
-  end
-  subgraph j[Jail: user, ipc, uts namespaces; host PID namespace]
-    H["hcom harness --run-here --go"] --> A[harness]
-    A -->|state hooks| C[zmx-state client]
-  end
-  MB[("HCOM_DIR rw<br/>config.toml ro")]
-  L -->|"2: bwrap + binds + setenv"| H
-  H --- MB
-  C -->|socket| R
-```
-
-The runner derives the mailbox on the host (1) and the launcher starts
-bubblewrap with the binds (2). Inside, hcom and the harness share the mailbox with host
-agents; state still leaves through the existing relay, not through hcom.
-
-**Peers from inside a jail are not supported.** The jail has no access to the
-host zmx socket (the nix jails ship a `zmx` executable, but only the narrow
-state relay reaches the host), so hcom's zmux preset (`zmx-new --detach …`)
-fails there. A jailed agent can
-message any agent in its project but cannot open new ones; it asks a host
-agent or the human.
-
-**Directory as hcom sees it.** Nix jails mount the project at
-`/workspace/<basename>`, so hcom records that path for jailed agents. Host-side
-hcom features keyed on directory, and `hcom r`/`hcom f` (resume, fork) across
-the jail boundary, do not follow jailed agents; their transcripts live in the
-persisted home under jail paths. Messaging is unaffected. Accepted.
-
-### Nix jailed-agents
-
-`makeJailedAgent` gains `hcom ? false`. When true:
-
-- the jail's package set gains the hcom package;
-- `--unshare-pid` moves from the static bubblewrap line to the runtime
-  arguments, added on every launch that is not enrolled, so the fallback jail
-  is unchanged;
-- a runtime fragment (`add-runtime`, as the zmx-state relay does) performs
-  the enrolment checks and appends the binds and `--setenv`s to
-  `RUNTIME_ARGS` when `JAIL_HCOM_ENROL=1`;
-- the harness starts as `hcom <tool> --run-here --go -- …` when enrolled,
-  with `<tool>` from the jail's agent (`claude`, `codex`, `pi`); `--no-daemon`
-  from `jcx` passes through.
-
-`dev-envs` builds `jpi`, `jcl`, `jcx` with `hcom = true` and the runner above:
-`jcl` becomes `ZMX_NEW_RUNNER='hcom-env --ensure --enrol --' zmx-new <jcl-direct>`.
-
-**Gates before the shorthands default to hcom**, in the jail phase (the
-host-action boundary gate also holds for pox, before `--with hcom` is used
-against a real shared mailbox):
-
-- the real launcher keeps `--unshare-user` (EVD-020 tested plain bwrap);
-- jail.nix can move `--unshare-pid` to runtime as above;
-- the host-action boundary: every file in `HCOM_DIR` that host-side hcom
-  reads as configuration or acts on (beyond `config.toml` and `config.env`,
-  e.g. launch requests in `hcom.db`) is listed and either made read-only or
-  recorded as accepted;
-- the real-jail check of Claude replies and `state` labels (EVD-018).
-
-### pox
-
-pox gains an opt-in exposure flag, `--with hcom`, in IDE-009's opt-in style.
-The flag is itself the enrolment signal: a human typed it. With it, `pox` calls
-`hcom-env --ensure` and performs the same contract in nushell: the alias check,
-the three binds, the two `--setenv`s, no `--unshare-pid`, and
-`hcom pi --run-here --go -- <args>` inside. pox gets hcom from the host's
-`PATH` (its jail sees the host toolset read-only).
-
-- **In a session** (`zmx-new pox --with hcom`, or `pox --with hcom` typed in a
-  session's shell): Pi joins the project mailbox.
-- **Standalone** (no `ZMX_SESSION`): `--with hcom` prints one stderr line and
-  runs pox as today, without hcom.
-- **State:** pox has no zmx-state relay, so its session gets no `state` label,
-  as today (IMP-011).
+Why: the design that came before (DEC-017, DEC-018, DEC-020, now superseded)
+bound `HCOM_DIR` into the jail with `config.toml` and `config.env` read-only.
+Its host-action boundary gate failed (`trust-review-phase-06.md`).
+Host-side hcom acts on much more of `HCOM_DIR` than those two files: the
+`env` passthrough, `integrations/`, `.tmp/launch` scripts and launch fields in
+`hcom.db`. A host-side atomic rename also detaches the read-only bind. hcom's
+relay is no safer: it carries launch and configuration commands with no
+receiver allow-list. hcom trusts every agent, and jails exist because agents
+are not fully trusted. How jailed agents should message is open research
+(QUE-001, IDE-008).
 
 ### Security posture
 
 | Exposure | Bound by | Residual |
 |---|---|---|
-| A jailed agent rewrites the preset to run commands on the host | `config.toml` read-only (DEC-018) | other host-acted state in `HCOM_DIR` (e.g. launch requests in `hcom.db`), to be checked in implementation |
-| A jailed agent reads or writes every message in its project | inherent: the mailbox is the feature | no message filtering; agents treat messages as data (shared-skill follow-up) |
-| A jailed agent sees the host's processes in `/proc` | accepted in DEC-017 | the process list and likely command lines are visible. Environments are not: with its own user namespace a jail cannot read another process's `environ`, even sharing the host PID namespace (EVD-020). So gateway keys in agents' environments stay private. Both jail kinds must keep `--unshare-user`; confirm jail.nix does in the jail phase. |
+| An agent reads or writes every message in its project | inherent: the mailbox is the feature | no message filtering; agents treat messages as data (shared-skill follow-up) |
+| hcom's PTY inject server (127.0.0.1, no authentication) lets any local process type into a host hcom agent, including a jail that shares the host network namespace | not bound by this slice | RSK-001, IMP-013; the user decides at the home switch |
 
 <!-- doctrine:section sec-durability -->
 ## Durability
@@ -597,9 +471,7 @@ via `ZMX_LAUNCHER`. The wrapper degrades silently when no scope is usable
 An agent whose session sits in the WM's own scope loses its mailbox presence
 when the WM restarts.
 
-`hcom-env --ensure` performs DEC-016's check, so every enrolment path gets it:
-`hcom-run` on the host, and the jail shorthands' runner, which runs on the
-host before bubblewrap. It reads `/proc/self/cgroup`. If the path is not a
+`hcom-env --ensure` performs DEC-016's check, so `hcom-run` gets it. It reads `/proc/self/cgroup`. If the path is not a
 transient `run-*.scope` under `user@<uid>.service`, it prints one line on
 stderr saying it could not confirm a WM-independent scope for the session, so
 its hcom channel may not survive a WM restart, and that a custom
@@ -618,8 +490,8 @@ explicitly.
 hcom-env: could not confirm a WM-independent scope for session nemesis.3; its hcom channel may not survive a WM restart (a custom ZMX_LAUNCHER can cause this)
 ```
 
-The operator host check (CON-003) confirms survival end to end, with a host
-agent, a jailed agent and a detached peer. It follows IDE-005's full
+The operator host check (CON-003) confirms survival end to end, with host
+agents and a detached peer. It follows IDE-005's full
 procedure: messages before, during and after an Orrery restart, a running turn
 that continues, an idle recipient that wakes, and no message lost or
 duplicated (Verification).
@@ -627,24 +499,24 @@ duplicated (Verification).
 <!-- doctrine:section sec-packaging -->
 ## Packaging
 
-hcom is one flakes package, built from source and shared by the host and the
-jails (DEC-019). Today it is an imperative `uv tool` install in `~/.local/bin`,
-which no nix jail can see, and two hcom versions writing one database would
-risk its schema.
+hcom is one flakes package, built from source (DEC-019; since DEC-021 the
+host is its only user). Today it is an imperative `uv tool` install in
+`~/.local/bin`, and two hcom versions writing one database would risk its
+schema.
 
 | Artefact | Where | Built how | Used by |
 |---|---|---|---|
-| `hcom` | `flakes/agents/hcom.nix`, exposed as `packages.hcom` beside `dirge` and `zerostack` | `rustPlatform.buildRustPackage` from upstream `aannoo/hcom` at a pinned tag (0.7.31 to start), with `cargoHash`; wrapped with `HCOM_DISABLE_UPDATE=1` | host profile (`features/terminal.nix`, beside `zmx-state`), jail closures, pox through the host `PATH` |
-| `hcom-env`, `hcom-run` | `flakes/agents/`, `writeShellApplication` | shell; `hcom` by store path; `zmx`, `zmx-new` from the caller's `PATH` | host profile, jail shorthands' runner |
+| `hcom` | `flakes/agents/hcom.nix`, exposed as `packages.hcom` beside `dirge` and `zerostack` | `rustPlatform.buildRustPackage` from upstream `aannoo/hcom` at a pinned tag (0.7.31 to start), with `cargoHash`; wrapped with `HCOM_DISABLE_UPDATE=1` | host profile (`features/terminal.nix`, beside `zmx-state`) |
+| `hcom-env`, `hcom-run` | `flakes/agents/`, `writeShellApplication` | shell; `hcom` by store path; `zmx`, `zmx-new` from the caller's `PATH` | host profile |
 
 `hcom-env` and `hcom-run` take `zmx` and `zmx-new` from the caller's `PATH`,
 not by store path, for the zmx-state relay's reason: the session's daemon is
 the host's, and zmx's socket is an unstable interface. They name `hcom` by
-store path, so host and jail run the same build.
+store path, so every launch runs the profile's build.
 
 **One hcom version per live mailbox.** Every path resolves the same build:
-`hcom-run` and the jails by store path, `pox` and manual `hcom` commands
-through the host profile's `PATH`, which holds the same package. A running
+`hcom-run` by store path, manual `hcom` commands through the host profile's
+`PATH`, which holds the same package. A running
 agent keeps the executable it started with, so a version change is an
 operator event:
 
@@ -653,8 +525,8 @@ operator event:
   store path, then `uv tool uninstall hcom`. One version throughout, so no
   agent needs restarting.
 - **Later upgrades.** Bump the tag and hashes, then quiesce: end the agents in
-  every mailbox (`hcom list` empty), switch the profile, rebuild the dev-envs,
-  and start agents again. Mixed versions writing one database are not
+  every mailbox (`hcom list` empty), switch the profile, and start agents
+  again. Mixed versions writing one database are not
   supported, because hcom's schema migration behaviour is unverified.
   `HCOM_DISABLE_UPDATE=1` stops hcom changing itself in between.
 
@@ -688,15 +560,13 @@ Two repositories: zmux and nix-config (the home repository, which holds
 | `flakes/agents/hcom.nix` (new) | The hcom package (Packaging). |
 | `flakes/agents/hcom-env.sh`, `hcom-run.sh` and their `.nix` (new) | The two shell tools (Launch flow, Mailbox identity, Durability). |
 | `flakes/agents/flake.nix` | Expose `packages.hcom`, `packages.hcom-env`, `packages.hcom-run`; checks for them. |
-| `flakes/agents/jailed-agents.nix` | `hcom ? false`: package, runtime `--unshare-pid` for non-enrolled launches, enrolment fragment (alias check, binds, `--setenv`), harness command via `hcom`. |
-| `flakes/agents/jailed-agents-test.nix` | Fake-bwrap cases for enrolled and non-enrolled argv. |
-| `flakes/dev-envs/flake.nix` | `jpi`, `jcl`, `jcx`: `hcom = true` and the `hcom-env --ensure --enrol --` runner, after the jail gates pass. |
 | `flakes/features/terminal.nix` | Host profile gains `hcom`, `hcom-env`, `hcom-run`. |
 | `.config/zsh/functions.zsh` | `claude()` and `codex()` set `ZMX_NEW_RUNNER=hcom-run` on the TUI path. |
-| `nushell/mod/pi-dev/mod.nu` | `--with hcom` exposure flag. |
 
 The run's design-target selectors record the zmux paths; nix-config paths are
-outside this repository's tree and are listed here only.
+outside this repository's tree and are listed here only. Jails
+(`flakes/agents/jailed-agents.nix`, `flakes/dev-envs/`, `nushell/mod/pi-dev/`)
+do not change (DEC-021).
 
 <!-- doctrine:section sec-governance -->
 ## Governance impact and open risks
@@ -708,27 +578,25 @@ outside this repository's tree and are listed here only.
 | ADR-003 | note | `zmx-new` gains a runner seam, `--detach` and `--identity`; all name no integration |
 | DEC-002, VOCABULARY | revise, scoped | The one-dot form `<prefix>.<id>` stays the rule for every caller, including names such as `zmux.tests`. Two changes: the `project` label is derived from the prefix only when the caller passes none, because the wrapper now lets a caller-given `project` and `id` win; and the prefix is no longer always the project. `identifier.nn` (identifier prefix, numeric id) is `zmx-new`'s allocation convention, not a rule for other callers (DEC-014). |
 | README | revise | naming, `zmx-new` options, an hcom integration entry |
-| DEC-015 | refined by DEC-020; amended | derivation moves from `hcom-run` into `hcom-env`; the preset closes through `zmx-new --close {id}` with an instance handle (`NAME@PID-CREATED`) |
+| DEC-015 | refined by DEC-020 (since superseded); amended | derivation moves from `hcom-run` into `hcom-env`; the preset closes through `zmx-new --close {id}` with an instance handle (`NAME@PID-CREATED`) |
 | DEC-014 | amended | worktree part compared in folded form; worktrees whose admin names fold equal share an identifier |
 | DEC-016 | refined here | the check runs in `hcom-env --ensure`; wording says what it establishes |
-| DEC-017 | amended | consequence corrected by EVD-020 |
+| DEC-017, DEC-018, DEC-020 | superseded by DEC-021 | jailed agents do not join hcom (Jails) |
+| DEC-019 | revise at reconcile | "shared by host and jails" now means host only (DEC-021) |
 | IDE-005 | consumed | this slice implements it |
 
 ### Open risks
 
 | Risk | Where it is handled |
 |---|---|
-| Other host-acted state in `HCOM_DIR` (e.g. launch requests in `hcom.db`) | jail gate; pox too |
-| Claude replies and `state` labels in a real jail unproven (EVD-018) | jail gate |
-| jail.nix may not allow `--unshare-pid` at run time | jail gate; else IDE-007's route |
+| hcom's unauthenticated inject port reachable from network-on jails | RSK-001, IMP-013; user decides at the home switch |
 | hcom upstream changes behaviour on a bump | quiesce-and-upgrade rule; probes repeat on bump |
 | A human launch racing a peer open drops the human's command | accepted; same as today's human-launch race |
 | A peer's name reused before hcom closes it | instance handle; `--close` checks `pid` and `created`. A lock-free launch creating NAME between check and kill (one `zmx list` round trip) is still killed: accepted |
 | Worktree admin names that fold equal (`fix.v2`, `fix_v2`) share an identifier and tag | accepted; numbering keeps session names unique |
 | Same-basename repositories share a mailbox | accepted in DEC-014 |
 | Separate-git-dir and bare repositories get no worktree grouping | accepted fallback |
-| Jailed agents' transcripts not followable from the host | accepted |
-| Jailed agents cannot open peers | accepted; IDE-007 would revisit |
+| Jailed agents cannot message other agents | accepted (DEC-021); QUE-001 |
 
 <!-- doctrine:section sec-verification -->
 ## Verification
@@ -772,31 +640,19 @@ Behaviour, asserted on the argv the stubs receive:
   sessions take the directory's values; mismatch prints one line; no
   `ZMX_SESSION` exits 1; output lines parse with `IFS== read`; two concurrent
   `--ensure` calls leave one complete `config.toml` with one zmux table;
-  `config.env` created empty; the scope warning wording.
-- `jailed-agents-test.nix` (fake bwrap): enrolled argv has no `--unshare-pid`,
-  keeps `--unshare-user`, binds `HCOM_DIR` then `config.toml` and `config.env`
-  read-only, sets both variables, runs `hcom <tool> --run-here --go --`;
-  non-enrolled argv has `--unshare-pid` and the plain harness; an ambient
-  `HCOM_DIR` without the enrol signal changes nothing; `HCOM_DIR` under a
-  read-write mount is refused.
-- The hcom package builds; `dev-envs` evaluates.
-- The jail maker's hcom option first builds as a scratch variant, selected
-  by an impure environment flag, before any shorthand is wired to it (slice
-  brief).
+  the scope warning wording.
+- The hcom package builds; `dev-envs` evaluates, and its shorthands'
+  derivations are unchanged by the slice (DEC-021: jails unchanged).
 
 ### Live checks (CON-003: by hand, recorded as evidence)
 
-- **Jail phase gates** (Jails): `--unshare-user` in the real launcher;
-  runtime `--unshare-pid`; the host-action boundary in `HCOM_DIR` (also before
-  pox's `--with hcom` meets a real mailbox); Claude replies and `state` labels
-  for Claude and Codex in a real jail.
 - **Peer from inside a parent session**: its own `ZMX_SESSION`, registration
   in the intended mailbox with the intended tag, `state` written to its own
   session.
 - **Operator host check**: the full procedure in IDE-005 ("Verify hcom in an
-  operator-run host check"), with a host agent, a jailed agent and a detached
-  peer. In short: scratch `ZMX_DIR` and `HCOM_DIR`; both entry paths and
-  each enabled harness; record the zmx, hcom PTY and harness PIDs, start
+  operator-run host check"), with host agents (Claude Code and Codex) and a
+  detached peer. In short: scratch `ZMX_DIR` and `HCOM_DIR`; each enabled
+  harness from the host launchers; record the zmx, hcom PTY and harness PIDs, start
   times and cgroups with their hcom identities; detach the terminal clients;
   send distinct messages from a peer outside the WM scope **before, during
   and after** an Orrery restart (`(orrery:stop)` with River's init loop;
