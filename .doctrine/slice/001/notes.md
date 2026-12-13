@@ -126,6 +126,7 @@ Preflight, 2026-12-13 (seat that sketched orchestration.md). Charters point here
 - Codex unavailable (budget); Opus replaces it for review and critique.
 - `ZMX_NEW_RUNNER` stays in the session environment (plan.md Notes).
 - The user's README edit was committed (5642580); phases may edit README.md.
+- 2026-12-13 (leg A, after C1 park): hcom source build — user chose (a) debug the source build (aws-lc-sys), not the wheel fallback.
 - Probe rules: cheap models (Codex gpt-6-luna, Claude Haiku, Pi deepseek-flash); don't debug, hand non-trivial probes to the user; clean up scratch zmx sessions; never copy live credentials into a probe home.
 
 **Host gates** (verified green at d8ab90c)
