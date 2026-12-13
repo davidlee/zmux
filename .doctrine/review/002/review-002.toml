@@ -38,6 +38,17 @@ act = "conclude"
 role = "raiser"
 note = "Codex sidecar pass over SL-001 design revs 60-74 and the slice brief: sections 7-9, review.scope, and the launch/close mechanism (two scratch zmx probes). Eight findings, all repaired; F-2..F-8 verified by the user, F-1 verified in substance and left answered under route probe until a phase criterion carries it."
 
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = """
+PHASE-03 VA-1 re-check against the landed tests (commit 64696dc; raiser seat taken by Opus, Codex unavailable). PASS on EX-1.
+Evidence: `just test` green (130 passed, 0 failed, node suites exit 0). Each EX-1 clause has a case: (1) same argv without this call's nonce -> client stopped, next number: detach-same-argv (also detach-other-nonce for a concurrent locked launcher, detach-human-launch); (2) never returns or kills without the exact nonce cmd: detach-empty-cmd, detach-bare-env, detach-launch-prefix, detach-three-attempts, detach-late-foreign, detach-timeout-empty-cmd, detach-late-second-attempt, detach-malformed-pid, with detach-late-creation as the positive control; (3) --close leaves NAME alone when pid or created differ, same cmd included: close-reuse-pid, close-reuse-created, close-reuse-human, plus close-name-prefix, close-decoy-label, close-list-failure, close-absent, close-malformed; stub reports pid/created/cmd per session (tests/stubs/zmx).
+Mutation (18 mutants of a scratch copy of zmx-new.sh, run against the 31 detach-/close- cases): all killed - nonce ignored, substring match, empty cmd accepted, constant nonce, late kill without proof or by argv only, late check on first target, peer session killed, client not stopped, malformed handle printed, attempts not bounded, close by pid only / created only / either / name only, list failure read as absent, name prefix match, last field wins.
+Code read: every zmx kill in zmx-new.sh sits behind exact `session_cmd = launch` (--detach step 7) or pid AND created equality (--close); every printed handle behind exact cmd plus numeric pid/created.
+Residual, not EX-1 gaps: (a) --detach step 7 has the same one-round-trip check-to-kill window as --close, which the design Limit names only for --close (already deferred to reconcile as Opus m4); (b) orphan leaks on rare races exit 1 without a kill (m3); (c) list_session strips the lead with `##*name=`, so a session whose name itself contains `name=` would be read as the suffix name - false negatives only, no kill without matching pid+created; nit.
+"""
+
 [target]                   # the outbound `reviews` edge: RV-NNN ──reviews──▶ <ref>
 ref   = "SL-001"
 
