@@ -74,6 +74,18 @@ agentsOverlay + hcom); `features/terminal.nix` not yet edited. PHASE-05
 EN-2 waits on this; C2–C4 (zmux) do not. The agents input of the top flake
 is locked from GitHub: host evaluation sees agents edits only through the
 justfile's `tree_override` (gate, switch), never the plain lock.
+*C1b outcome (2026-12-13): built, phase `in_progress` awaiting VH-1.* Root
+cause: nixpkgs' `cargoUseSystemLibs` (cargo-setup-hook.sh) exports
+`AWS_LC_SYS_USE_SYSTEM=1` and `LIBSQLITE3_SYS_USE_PKG_CONFIG=1` for every
+Rust build; fix is `buildInputs = [aws-lc sqlite]`, `pkg-config` native (2
+build attempts). `hcom --version` = 0.7.31; wrapper sets
+HCOM_DISABLE_UPDATE=1. Overlay finding: `overlays/agents.nix` reaches only
+`legacyPackages`; homes use `llm-agents.overlays.shared-nixpkgs`, which has
+its own hcom 0.7.23. New `overlays/agents-host.nix` is applied last in
+`homeModule`; all three homes resolve the built store path. nix-config
+d20f5088. Gate: treefmt, isolation and tests green except
+`bin/dev-checkouts-test` (expects `orrery`; another writer's work).
+PHASE-05 can follow the same overlay for hcom-env/hcom-run (its EX-5).
 
 **PHASE-09 + PHASE-01.** Wrapper token form first (EX-1: drop the derived
 key when the caller gives it). Then identity: scratch git repositories in the
