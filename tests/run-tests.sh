@@ -60,7 +60,9 @@ launcher_argv() {
   shift
   printf ' %q' "$work/bin/zmx-new" "$@"
 }
-new_on_a_tty() { script -qefc "$(launcher_argv "$@")" /dev/null > /dev/null; }
+# `script` runs its command through $SHELL, which may be a login-refusing shell
+# (nologin in a sandbox); the fixture's world needs only sh.
+new_on_a_tty() { SHELL=$(command -v sh) script -qefc "$(launcher_argv "$@")" /dev/null > /dev/null; }
 new_off_a_tty() { (cd "$1" && shift && PATH=$work/bare HOME=$work/home "$work/bin/zmx-new" "$@"); }
 
 # A directory under the fixture's $HOME, holding the given project markers.
