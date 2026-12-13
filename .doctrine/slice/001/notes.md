@@ -112,12 +112,13 @@ Preflight, 2026-12-13 (seat that sketched orchestration.md). Charters point here
 
 **quotient forms**
 - zmux write form: just, shellcheck, node, git (git-guarded), flock, script, coreutils, curl, network. No nix. `just lint` and `just test` green in the sandbox after d8ab90c (fixture now runs `script` via sh; SHELL is nologin in the sandbox).
-- ~/flakes write form: writable; no nix. shellcheck and util-linux (flock, script) added to ~/flakes/dev-tools (home repo 78f54220); takes effect once the user relinks forms and runs `quotient allow`.
+- ~/flakes write form: writable; no nix; flock, script, shellcheck, just, jq present (re-probed after relink + `quotient allow`; dev-tools change in home repo 78f54220). Relink recipe: `cd ~/flakes && bin/dev-envs-forms --project path:/home/david/flakes/dev-tools`.
 - Invisible to pi: ~/.config/zsh, ~/nushell/mod/pi-dev, and zmux from a ~/flakes run (and vice versa). Edit those yourself or with a Claude worker.
 
 **Other writers' paths (leave alone)**
 - zmux: `.doctrine/backlog/idea/005/backlog-005.md` (modified), `.doctrine/backlog/idea/006*` (untracked).
 - home repo: `.config/orrery/*`, `.pi/agent/settings.json`.
+- home repo (nix-config) is a sparse checkout of ~ with git dir ~/.cfg: commit by path only (`git -C ~/flakes commit -- <paths>`); never `git add -A`.
 
 **Environment warnings**
 - `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` unset: spawns run in the background; parents are woken by notifications.
