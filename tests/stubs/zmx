@@ -1,12 +1,22 @@
 #!/bin/sh
-# Stub zmx: records its argv, and models only the parts of zmx the wrapper
-# depends on. Pure shell, so it runs with an empty PATH — which is how the
-# dev jail's missing systemd is simulated — and cannot reach a real zmx.
+# Stub zmx: records its argv, and models only the parts of zmx the wrapper and
+# zmx-new depend on. Pure shell, so it runs with an empty PATH — which is how
+# the dev jail's missing systemd is simulated — and cannot reach a real zmx.
+#
+# A session is one line of NAME<TAB>PID<TAB>CREATED<TAB>CMD<TAB>FROM; a bare
+# NAME means pid=1, created=1, no cmd, visible from the start. FROM is the
+# full-form list call that first shows the record, counted in ZMX_STUB_LIST_SEQ:
+# creation by call count, so a late or racing session needs no sleeping.
 set -u
 
 sessions=${ZMX_STUB_SESSIONS:?}
 seq_file=${ZMX_STUB_SEQ:?}
 log_dir=${ZMX_STUB_LOG:?}
+list_seq_file=${ZMX_STUB_LIST_SEQ:-}
+
+tab=$(printf '\t')
+newline='
+'
 
 read -r seq < "$seq_file" || seq=0
 seq=$((seq + 1))
@@ -16,18 +26,106 @@ log=$(printf '%s/%03d' "$log_dir" "$seq")
 : > "$log"
 for arg in "$@"; do printf '%s\0' "$arg" >> "$log"; done
 
+# One record's fields out of a line, without IFS: tab is IFS whitespace, so
+# `read` would fold an empty cmd or FROM into its neighbour.
+unpack() {
+  _rest=$1
+  _n=0
+  r_name='' r_pid='' r_created='' r_cmd='' r_from=''
+  while :; do
+    case $_rest in
+      *"$tab"*) _field=${_rest%%"$tab"*} _rest=${_rest#*"$tab"} _more=1 ;;
+      *) _field=$_rest _rest='' _more='' ;;
+    esac
+    _n=$((_n + 1))
+    case $_n in
+      1) r_name=$_field ;;
+      2) r_pid=$_field ;;
+      3) r_created=$_field ;;
+      4) r_cmd=$_field ;;
+      5) r_from=$_field ;;
+    esac
+    [ "$_n" -lt 5 ] || break
+    [ -n "$_more" ] || break
+  done
+  case $r_pid in '' | *[!0-9]*) r_pid=1 ;; esac
+  case $r_created in '' | *[!0-9]*) r_created=1 ;; esac
+  case $r_from in '' | *[!0-9]*) r_from=0 ;; esac
+}
+
+# A record lives here whether or not a list call shows it yet.
 exists() {
-  while IFS= read -r name; do
-    [ "$name" = "$1" ] && return 0
+  while IFS= read -r _line || [ -n "$_line" ]; do
+    unpack "$_line"
+    [ "$r_name" = "$1" ] && return 0
   done < "$sessions"
   return 1
 }
 
-add() { exists "$1" || printf '%s\n' "$1" >> "$sessions"; }
+# add NAME [PID] [CREATED] [CMD] [FROM] — a record, unless one is already there.
+add() {
+  exists "$1" && return 0
+  printf '%s\n' "$1$tab${2:-1}$tab${3:-1}$tab${4-}$tab${5:-0}" >> "$sessions"
+}
+
+# forget NAME... — drop those records, keeping the rest as they were.
+forget() {
+  _keep='' _sep=''
+  while IFS= read -r _line || [ -n "$_line" ]; do
+    unpack "$_line"
+    _drop=''
+    for _name; do
+      [ "$r_name" = "$_name" ] && _drop=1
+    done
+    if [ -z "$_drop" ]; then _keep=$_keep$_sep$_line _sep=$newline; fi
+  done < "$sessions"
+  if [ -n "$_keep" ]; then
+    printf '%s\n' "$_keep" > "$sessions"
+  else
+    : > "$sessions"
+  fi
+}
+
+# The full-form list counter: first call counts 1, and a record shows once its
+# FROM is at most that. The counter file missing (or unset) means 0.
+read_counter() {
+  counter=0
+  [ -z "$list_seq_file" ] || read -r counter < "$list_seq_file" || counter=0
+  case $counter in '' | *[!0-9]*) counter=0 ;; esac
+}
 
 case ${1-} in
   ls | l | list)
-    while IFS= read -r name; do printf '%s\n' "$name"; done < "$sessions"
+    short=''
+    for arg; do [ "$arg" = --short ] && short=1; done
+    read_counter
+    # Only a full-form call advances the counter: --short is a question, not a
+    # poll, and next_number asks it.
+    if [ -z "$short" ]; then
+      counter=$((counter + 1))
+      [ -z "$list_seq_file" ] || printf '%s\n' "$counter" > "$list_seq_file"
+    fi
+    # ZMX_STUB_LIST_FAIL: the call fails, printing nothing, as a zmx that cannot
+    # answer does. No caller may read that as an absent session.
+    if [ -z "$short" ] && [ -n "${ZMX_STUB_LIST_FAIL:-}" ]; then exit 1; fi
+    while IFS= read -r _line || [ -n "$_line" ]; do
+      unpack "$_line"
+      [ -n "$r_name" ] || continue
+      [ "$r_from" -le "$counter" ] || continue
+      if [ -n "$short" ]; then
+        printf '%s\n' "$r_name"
+      else
+        # The real line: tab-separated key=value, a label after cmd so a parser
+        # that reads to end of line fails, and an arrow lead on the caller's own
+        # session, as real zmx marks it when ZMX_SESSION is set.
+        lead='  '
+        [ -z "${ZMX_SESSION:-}" ] || [ "$ZMX_SESSION" != "$r_name" ] || lead='→ '
+        # ZMX_STUB_LIST_PID: a pid the caller cannot make a handle of.
+        printf '%sname=%s\tpid=%s\tclients=0\tcreated=%s\tcwd=file://stub/\tcmd=%s\t%s\n' \
+          "$lead" "$r_name" "${ZMX_STUB_LIST_PID:-$r_pid}" "$r_created" "$r_cmd" \
+          "${ZMX_STUB_LABELS:-project=p}"
+      fi
+    done < "$sessions"
     ;;
   get)
     shift
@@ -52,8 +150,8 @@ case ${1-} in
     target=${1-}
     shift
     # As zmx does: -d counts anywhere, and a command may arrive on stdin.
-    detached=
-    command=
+    detached=''
+    command=''
     for arg; do
       if [ "$arg" = -d ]; then detached=1; else command=1; fi
     done
@@ -83,10 +181,39 @@ case ${1-} in
     if [ "${1-}" = --labels ]; then shift; fi
     target=${1-}
     [ -n "$target" ] || exit 1
-    if ! exists "$target"; then
-      add "$target"
-      printf 'session "%s" created\n' "$target"
+    # Real zmx will not attach to a session that does not exist, and says so
+    # when the caller is in one. A creator that loses the race finds it here.
+    if [ -n "${ZMX_SESSION:-}" ] && ! exists "$target"; then
+      printf 'error: session "%s" not found\n' "$target" >&2
+      exit 1
     fi
+    if ! exists "$target"; then
+      shift
+      created_cmd=''
+      sep=''
+      for arg; do
+        created_cmd=$created_cmd$sep$arg
+        sep=' '
+      done
+      # ZMX_STUB_ATTACH_FROM=none: this creator fails and the session never
+      # appears, however long the caller polls.
+      if [ "${ZMX_STUB_ATTACH_FROM:-}" != none ]; then
+        add "$target" "$((1000 + seq))" "$((1797000000 + seq))" "$created_cmd" \
+          "${ZMX_STUB_ATTACH_FROM:-0}"
+        printf 'session "%s" created\n' "$target"
+      fi
+    fi
+    # A client that stays attached: it names its pid, then blocks until the
+    # test writes to the FIFO (or kills it).
+    if [ -n "${ZMX_STUB_ATTACH_HOLD:-}" ]; then
+      printf '%s\n' "$$" >> "$ZMX_STUB_ATTACH_HOLD.pids"
+      read -r _ < "$ZMX_STUB_ATTACH_HOLD"
+    fi
+    ;;
+  kill)
+    shift
+    forget "$@"
+    exit "${ZMX_STUB_KILL_EXIT:-0}"
     ;;
 esac
 exit 0

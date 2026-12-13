@@ -265,7 +265,16 @@ touches it lives with the tool it belongs to, in the operator's config repos:
   `ZMX_NEW_RUNNER` adds an argv prefix, word-split like `ZMX_LAUNCHER`, to an
   interactive command only, inside a session too (it then runs directly, with no new
   session); a one-shot or non-terminal command, and a shell session, never see it.
-  Unset or empty means none.
+  Unset or empty means none. `--identity` prints the name parts; `--detach CMD…` and
+  `--close HANDLE` are for tools that open and close sessions themselves. `--detach`
+  creates a session for CMD without attaching, proves creation by an
+  `env ZMX_NEW_LAUNCH=<nonce>` prefix on the session's `cmd`, and prints the launch handle
+  `NAME@PID-CREATED`; it never applies `ZMX_NEW_RUNNER`, and if it can't prove creation
+  within about five seconds or three tries it prints nothing and exits 1. `--close
+  NAME@PID-CREATED` kills NAME only while its `pid` and `created` still match: a stale
+  handle leaves the session alone and exits 0, a malformed one exits 2. One window is
+  accepted: a launch that takes no lock, a human's, can create NAME between the check and
+  the kill.
 - **Emacs** composes the name and nothing else. Its terminals are numbered sessions.
 - **Jails** built by `~/flakes` all carry the wrapper, whatever the project's
   `dev-tools` holds. A jail's sessions die with the jail and have no scope. They are

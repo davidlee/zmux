@@ -34,24 +34,52 @@ setup() {
     printf 'no git on PATH\n' >&2
     return 1
   }
+  # flock, date and sleep likewise: the launcher is builtins-only and its tests
+  # run with an empty PATH, so each is substituted as @flock@/@date@/@sleep@.
+  FLOCK=$(command -v flock) || {
+    printf 'no flock on PATH\n' >&2
+    return 1
+  }
+  DATE=$(command -v date) || {
+    printf 'no date on PATH\n' >&2
+    return 1
+  }
+  SLEEP=$(command -v sleep) || {
+    printf 'no sleep on PATH\n' >&2
+    return 1
+  }
+  # timeout likewise: a launcher call a case makes is bounded, so one that waits
+  # forever fails its case instead of hanging the suite.
+  TIMEOUT=$(command -v timeout) || {
+    printf 'no timeout on PATH\n' >&2
+    return 1
+  }
+  call_timeout=30
   rm -rf -- "$work"
-  mkdir -p "$work/bin" "$work/bare" "$work/home" "$work/zmx-argv" "$work/sd-argv" "$work/harness-argv"
+  mkdir -p "$work/bin" "$work/bare" "$work/home" "$work/zmx-dir" "$work/zmx-argv" "$work/sd-argv" "$work/harness-argv"
   : > "$work/sessions"
   printf '0\n' > "$work/zmx-seq"
+  # The stub's full-form list counter: which list call a record first shows on.
+  printf '0\n' > "$work/list-seq"
   printf '0\n' > "$work/sd-seq"
   export ZMX_STUB_SESSIONS=$work/sessions \
     ZMX_STUB_SEQ=$work/zmx-seq \
     ZMX_STUB_LOG=$work/zmx-argv \
     SD_STUB_SEQ=$work/sd-seq \
     SD_STUB_LOG=$work/sd-argv \
-    HARNESS_STUB_LOG=$work/harness-argv
+    HARNESS_STUB_LOG=$work/harness-argv \
+    ZMX_STUB_LIST_SEQ=$work/list-seq \
+    ZMX_DIR=$work/zmx-dir
   unset ZMX_RAW ZMX_LAUNCHER ZMX_SESSION ZMX_NEW_RUNNER ZMX_STUB_RUN_EXIT ZMX_STUB_RUN_HOLD ZMX_STUB_WAIT_EXIT ZMX_STUB_SET_FAIL SD_STUB_FAIL HARNESS_STUB_EXIT
+  unset ZMX_STUB_ATTACH_FROM ZMX_STUB_ATTACH_HOLD ZMX_STUB_KILL_EXIT
+  unset ZMX_STUB_LABELS ZMX_STUB_LIST_FAIL ZMX_STUB_LIST_PID
   install -m 0755 "$here/stubs/zmx" "$work/bin/zmx-stub" || return 1
   install -m 0755 "$here/stubs/systemd-run" "$work/bin/systemd-run" || return 1
   sed "s|@zmx@|$work/bin/zmx-stub|" "$wrapper_src" > "$work/bin/zmx" || return 1
   chmod 0755 "$work/bin/zmx"
   install -m 0755 "$here/stubs/harness" "$work/bin/harness" || return 1
-  sed "s|@zmx@|$work/bin/zmx|; s|@git@|$GIT|" "$launcher_src" > "$work/bin/zmx-new" || return 1
+  sed "s|@zmx@|$work/bin/zmx|; s|@git@|$GIT|; s|@flock@|$FLOCK|; s|@date@|$DATE|; s|@sleep@|$SLEEP|" \
+    "$launcher_src" > "$work/bin/zmx-new" || return 1
   chmod 0755 "$work/bin/zmx-new"
 }
 
@@ -73,9 +101,11 @@ launcher_argv() {
 # (nologin in a sandbox); the fixture's world needs only sh.
 on_a_tty() { SHELL=$(command -v sh) script -qefc "$1" /dev/null > /dev/null; }
 new_on_a_tty() { on_a_tty "$(launcher_argv "$@")"; }
+# A call off a terminal is bounded, so a launcher that waits forever fails a case
+# (status 124) rather than hanging the suite.
 new_off_a_tty() {
   (cd "$1" && shift && PATH=$work/bare HOME=$work/home \
-    GIT_CEILING_DIRECTORIES=$work "$work/bin/zmx-new" "$@")
+    GIT_CEILING_DIRECTORIES=$work "$TIMEOUT" "$call_timeout" "$work/bin/zmx-new" "$@")
 }
 
 # A directory under the fixture's $HOME, holding the given project markers.
@@ -89,6 +119,10 @@ project_dir() {
 
 # Seed an existing session, as another zmx already created it.
 have_session() { printf '%s\n' "$1" >> "$work/sessions"; }
+
+# The same, with the pid, created and cmd a full-form list reports (and the
+# list call that first shows it).
+have_record() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" >> "$work/sessions"; }
 
 # Fixture git: hermetic (its own HOME, no system or user config, a fixed
 # identity), so no host configuration reaches a repository the cases assert on.
@@ -115,7 +149,17 @@ fixture_repo() {
 launcher_with_git_saying() {
   printf '#!/bin/sh\nprintf "%%s\\n" %q\n' "$1" > "$work/bin/git-stub" || return 1
   chmod 0755 "$work/bin/git-stub" || return 1
-  sed "s|@zmx@|$work/bin/zmx|; s|@git@|$work/bin/git-stub|" "$launcher_src" > "$work/bin/zmx-new" || return 1
+  sed "s|@zmx@|$work/bin/zmx|; s|@git@|$work/bin/git-stub|; s|@flock@|$FLOCK|; s|@date@|$DATE|; s|@sleep@|$SLEEP|" \
+    "$launcher_src" > "$work/bin/zmx-new" || return 1
+  chmod 0755 "$work/bin/zmx-new"
+}
+
+# A launcher whose flock cannot take the lock, substituted as @flock@ is.
+launcher_with_a_failing_flock() {
+  printf '#!/bin/sh\nexit 1\n' > "$work/bin/flock-stub" || return 1
+  chmod 0755 "$work/bin/flock-stub" || return 1
+  sed "s|@zmx@|$work/bin/zmx|; s|@git@|$GIT|; s|@flock@|$work/bin/flock-stub|; s|@date@|$DATE|; s|@sleep@|$SLEEP|" \
+    "$launcher_src" > "$work/bin/zmx-new" || return 1
   chmod 0755 "$work/bin/zmx-new"
 }
 
@@ -203,7 +247,7 @@ assert_stderr() {
 }
 
 assert_no_session() {
-  if grep -qx -- "$1" "$work/sessions"; then
+  if cut -f1 -- "$work/sessions" | grep -qxF -- "$1"; then
     printf '  session "%s" exists\n' "$1"
     return 1
   fi
@@ -947,6 +991,694 @@ new_identity_ignores_a_session() {
   ZMX_SESSION=repo-docs.2 assert_identity "$(fixture_repo repo)" repo repo
 }
 
+# --- zmx-new --detach / --close ---
+
+# hcom's argv, and the cmd `zmx list` reports for a session created with it: the
+# argv joined by single spaces.
+caller_argv=("$work/bin/harness" --resume 'two words')
+caller_cmd="$work/bin/harness --resume two words"
+
+# detach [CMD...] — `zmx-new --detach`, called as hcom calls it: off a terminal,
+# from inside a session, with a runner set. Sets $out (stdout) and $status;
+# stderr lands in $tmp/err.
+detach() {
+  status=0
+  out=$(ZMX_SESSION=hcom.9 ZMX_NEW_RUNNER="$work/bin/harness --runner" \
+    new_off_a_tty "$(project_dir zmux .git)" --detach "$@" 2> "$tmp/err") || status=$?
+}
+
+# close_handle [HANDLE...] — `zmx-new --close`, called from a session too.
+close_handle() {
+  status=0
+  out=$(ZMX_SESSION=hcom.9 new_off_a_tty "$(project_dir zmux .git)" --close "$@" 2> "$tmp/err") || status=$?
+}
+
+# close_as SESSION [HANDLE...] — `zmx-new --close` called from SESSION, so the stub
+# marks that session's line as the caller's own, the way real zmx does when
+# ZMX_SESSION is set.
+close_as() {
+  local session=$1
+  shift
+  status=0
+  out=$(ZMX_SESSION=$session new_off_a_tty "$(project_dir zmux .git)" --close "$@" 2> "$tmp/err") || status=$?
+}
+
+# detach_background [CMD...] — as detach, in the background, so a case can watch a
+# call that waits (on the lock) and read its answer once it may finish: its stdout
+# lands in $work/out, its status in $work/status, its pid in $launcher.
+detach_background() {
+  (
+    detach "$@"
+    printf '%s\n' "$status" > "$work/status"
+    printf '%s\n' "$out" > "$work/out"
+  ) &
+  launcher=$!
+}
+
+# record_field NAME COLUMN — a record's field in the sessions file (2 pid,
+# 3 created, 4 cmd): what the stub holds, not what the stub's arithmetic implies.
+record_field() { awk -F'\t' -v n="$1" -v c="$2" '$1 == n { print $c; exit }' "$work/sessions"; }
+
+# logged_calls VERB — the argv of each stub call to VERB, one `|`-terminated line each.
+logged_calls() {
+  local f verb
+  for f in "$ZMX_STUB_LOG"/*; do
+    [ -f "$f" ] || continue
+    verb=''
+    read -r -d '' verb < "$f" || true
+    if [ "$verb" = "$1" ]; then
+      tr '\0' '|' < "$f"
+      printf '\n'
+    fi
+  done
+}
+
+assert_stdout() {
+  if [ "$out" != "$1" ]; then
+    printf '  stdout got:  %s\n  stdout want: %s\n' "$out" "$1"
+    return 1
+  fi
+}
+
+assert_one_stderr_line() {
+  local lines
+  lines=$(grep -c '' "$tmp/err" || true)
+  if [ "$lines" -ne 1 ]; then
+    printf '  stderr: wanted one line, got %s: "%s"\n' "$lines" "$(tr '\n' '|' < "$tmp/err")"
+    return 1
+  fi
+}
+
+# No `zmx kill`, whatever it named: the launcher proved nothing it could kill.
+assert_no_kill() {
+  local kills
+  kills=$(logged_calls kill)
+  if [ -n "$kills" ]; then
+    printf '  zmx kill was called: %s\n' "$(printf '%s' "$kills" | tr '\n' ' ')"
+    return 1
+  fi
+}
+
+# assert_killed_only NAME — one `zmx kill`, of NAME alone.
+assert_killed_only() {
+  local kills
+  kills=$(logged_calls kill)
+  if [ "$kills" != "kill|$1|" ]; then
+    printf '  kill calls got:  "%s"\n  kill calls want: "kill|%s|"\n' "$(printf '%s' "$kills" | tr '\n' ' ')" "$1"
+    return 1
+  fi
+}
+
+# assert_record_kept NAME PID CREATED CMD FROM — the record, exactly as seeded.
+assert_record_kept() {
+  local want
+  want=$(printf '%s\t%s\t%s\t%s\t%s' "$1" "$2" "$3" "$4" "$5")
+  if ! grep -qxF -- "$want" "$work/sessions"; then
+    printf '  record gone or changed: %s\n  sessions now: %s\n' "$(printf '%s' "$want" | tr '\t' '^')" \
+      "$(tr '\t\n' '^|' < "$work/sessions")"
+    return 1
+  fi
+}
+
+# Clients that stay attached, so that "stopped its own client" is observable: the
+# stub names each one's pid in $work/hold.pids and blocks until killed.
+hold_clients() {
+  mkfifo "$work/hold" || return 1
+  export ZMX_STUB_ATTACH_HOLD=$work/hold
+  trap reap_clients EXIT
+}
+
+client_pids() { cat "$work/hold.pids" 2> /dev/null || true; }
+
+is_running() {
+  local state
+  state=$(sed -n 's/^State:[[:space:]]*\(.\).*/\1/p' "/proc/$1/status" 2> /dev/null)
+  [ -n "$state" ] && [ "$state" != Z ]
+}
+
+# Nothing a case started outlives it (CON-004): stops the clients still held.
+reap_clients() {
+  local pid
+  for pid in $(client_pids); do
+    if is_running "$pid"; then kill "$pid" 2> /dev/null; fi
+  done
+  return 0
+}
+
+# assert_live_clients_at_most N — of the clients that reached the stub, no more
+# than N are still attached. A launcher that creates its session leaves its own
+# client (N=1); one that stops them all leaves none. Waits for every attach the
+# stub saw to name its pid, and for the launcher's kills to land.
+assert_live_clients_at_most() {
+  local attached pids live tries=40 pid
+  attached=$(logged_calls attach | grep -c . || true)
+  while :; do
+    pids=$(client_pids)
+    live=0
+    for pid in $pids; do
+      if is_running "$pid"; then live=$((live + 1)); fi
+    done
+    if [ "$live" -le "$1" ] && [ "$(printf '%s' "$pids" | grep -c . || true)" -ge "$attached" ]; then
+      return 0
+    fi
+    tries=$((tries - 1))
+    if [ "$tries" -eq 0 ]; then break; fi
+    sleep 0.05
+  done
+  printf '  clients: %s attach calls, %s named (%s), %s still running, at most %s allowed\n' \
+    "$attached" "$(printf '%s' "$pids" | grep -c . || true)" "$(printf '%s' "$pids" | tr '\n' ' ')" "$live" "$1"
+  return 1
+}
+
+# assert_launched NAME ID — a creation proven: the attach for NAME is
+# `attach --labels 'project=zmux id=ID' NAME env ZMX_NEW_LAUNCH=<nonce> CMD…`,
+# with a nonce of the form <pid>-<time>; the session reports that very argv as
+# its cmd; stdout is exactly NAME@PID-CREATED from that session's record; and the
+# runner is nowhere.
+assert_launched() {
+  local name=$1 id=$2 argv prefix suffix want
+  argv=$(logged_calls attach | grep -F -- "|$name|" | tail -n 1 || true)
+  prefix="attach|--labels|project=zmux id=$id|$name|env|ZMX_NEW_LAUNCH="
+  suffix="|$work/bin/harness|--resume|two words|"
+  case $argv in
+    "$prefix"*"$suffix") ;;
+    *)
+      printf '  attach argv got:  %s\n  attach argv want: %s<nonce>%s\n' "$argv" "$prefix" "$suffix"
+      return 1
+      ;;
+  esac
+  nonce=${argv#"$prefix"}
+  nonce=${nonce%"$suffix"}
+  if ! [[ $nonce =~ ^[0-9]+-[0-9]+$ ]]; then
+    printf '  nonce: wanted <digits>-<digits>, got "%s"\n' "$nonce"
+    return 1
+  fi
+  want="env ZMX_NEW_LAUNCH=$nonce $caller_cmd"
+  if [ "$(record_field "$name" 4)" != "$want" ]; then
+    printf '  %s cmd=%s, want %s\n' "$name" "$(record_field "$name" 4)" "$want"
+    return 1
+  fi
+  assert_stdout "$name@$(record_field "$name" 2)-$(record_field "$name" 3)"
+  if grep -rqa -- '--runner' "$ZMX_STUB_LOG"; then
+    printf '  the runner reached zmx: %s\n' "$(dump "$ZMX_STUB_LOG" | grep -- '--runner')"
+    return 1
+  fi
+  assert_calls "$HARNESS_STUB_LOG" 0
+}
+
+detach_prints_the_handle_of_the_session_it_created() {
+  have_record zmux.2 7 8 claude 0
+  detach "${caller_argv[@]}"
+  assert_status "$status" 0
+  assert_launched zmux.3 3
+  # The foreign session is no handle's source.
+  assert_record_kept zmux.2 7 8 claude 0
+  assert_no_kill
+}
+
+# NAME already holds a session another launch created, with cmd $1: this call's
+# client joined it, its argv dropped. --detach returns nothing of that session,
+# stops its own client, and takes the next number.
+detach_moves_past_a_session_with_cmd() {
+  have_record zmux.1 7 8 "$1" 1
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 0
+  assert_launched zmux.2 2
+  assert_record_kept zmux.1 7 8 "$1" 1
+  assert_no_kill
+  assert_live_clients_at_most 1
+}
+
+detach_stops_its_client_when_the_name_holds_the_callers_argv_without_its_nonce() {
+  detach_moves_past_a_session_with_cmd "$caller_cmd"
+}
+
+detach_stops_its_client_when_the_name_holds_a_human_launch() {
+  detach_moves_past_a_session_with_cmd claude
+}
+
+detach_stops_its_client_when_the_name_holds_another_calls_nonce() {
+  detach_moves_past_a_session_with_cmd "env ZMX_NEW_LAUNCH=1-1 $caller_cmd"
+}
+
+# A session with no cmd at all is still not this launch's: a proof that reads an
+# empty cmd as agreement would print that session's handle and kill nothing.
+detach_moves_past_a_session_with_no_cmd() {
+  have_record zmux.1 7 8 '' 1
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 0
+  assert_launched zmux.2 2
+  assert_record_kept zmux.1 7 8 '' 1
+  assert_no_kill
+  assert_live_clients_at_most 1
+}
+
+# NAME's cmd is the front of this launch's — `env`, or the launch prefix with no
+# cmd after it — but not the whole of it, so it is another session's.
+detach_moves_past_a_prefix_of_its_launch() {
+  have_record zmux.1 7 8 "$1" 1
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 0
+  assert_launched zmux.2 2
+  assert_record_kept zmux.1 7 8 "$1" 1
+  assert_no_kill
+  assert_live_clients_at_most 1
+}
+
+detach_moves_past_a_bare_env() {
+  detach_moves_past_a_prefix_of_its_launch env
+}
+
+detach_moves_past_a_bare_launch_prefix() {
+  detach_moves_past_a_prefix_of_its_launch 'env ZMX_NEW_LAUNCH='
+}
+
+detach_gives_up_after_three_attempts_and_kills_nothing() {
+  have_record zmux.1 7 8 "$caller_cmd" 1
+  have_record zmux.2 9 10 claude 2
+  have_record zmux.3 11 12 "env ZMX_NEW_LAUNCH=1-1 $caller_cmd" 3
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 1
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_no_kill
+  assert_record_kept zmux.1 7 8 "$caller_cmd" 1
+  assert_record_kept zmux.2 9 10 claude 2
+  assert_record_kept zmux.3 11 12 "env ZMX_NEW_LAUNCH=1-1 $caller_cmd" 3
+  assert_live_clients_at_most 0
+}
+
+# About 5 s of polling, in real time (the stub models creation by call count).
+detach_times_out_when_the_session_never_appears() {
+  export ZMX_STUB_ATTACH_FROM=none
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 1
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_no_kill
+  assert_no_session zmux.1
+  assert_live_clients_at_most 0
+}
+
+# The session appears on the list after the 50 polls: this launch's late
+# creation, which it alone kills.
+detach_kills_its_own_late_creation() {
+  export ZMX_STUB_ATTACH_FROM=51
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 1
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_killed_only zmux.1
+  assert_no_session zmux.1
+  assert_live_clients_at_most 0
+}
+
+# The same timeout, but the late session is someone else's, with the caller's
+# argv and no nonce: left alone.
+detach_leaves_a_late_session_that_is_not_its_own() {
+  export ZMX_STUB_ATTACH_FROM=none
+  have_record zmux.1 7 8 "$caller_cmd" 51
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 1
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_no_kill
+  assert_record_kept zmux.1 7 8 "$caller_cmd" 51
+  assert_live_clients_at_most 0
+}
+
+# The same timeout, with the late session holding no cmd: nothing it says is
+# proof of this launch either.
+detach_leaves_a_late_empty_cmd_session_alone() {
+  export ZMX_STUB_ATTACH_FROM=none
+  have_record zmux.1 7 8 '' 51
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 1
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_no_kill
+  assert_record_kept zmux.1 7 8 '' 51
+  assert_live_clients_at_most 0
+}
+
+# A peer holds the first number, and this launch's own session appears only after
+# the last poll: the late check must look at the name this call last tried, which
+# is the one only this call's cmd can vouch for.
+detach_kills_the_late_session_of_its_second_attempt() {
+  export ZMX_STUB_ATTACH_FROM=51
+  have_record zmux.1 7 8 claude 1
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 1
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_killed_only zmux.2
+  assert_record_kept zmux.1 7 8 claude 1
+  assert_no_session zmux.2
+  assert_live_clients_at_most 0
+}
+
+# This launch's cmd, but no pid a handle could carry: the session is this call's
+# to end, and no handle for it may be printed.
+detach_kills_a_session_whose_handle_would_be_malformed() {
+  export ZMX_STUB_LIST_PID=abc
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 1
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_killed_only zmux.1
+  assert_no_session zmux.1
+  assert_live_clients_at_most 0
+}
+
+detach_with_no_command_is_a_usage_error() {
+  detach
+  assert_status "$status" 2
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
+# A tab or a newline in the argv cannot survive `zmx list`, so this call could
+# never prove the session it started: refused before the lock and before zmx, not
+# three sessions later.
+detach_refuses_a_cmd_with_a_tab() {
+  detach "$(printf 'a\tb')"
+  assert_status "$status" 2
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
+detach_refuses_a_cmd_with_a_newline() {
+  detach "$(printf 'a\nb')"
+  assert_status "$status" 2
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
+close_refuses_a_malformed_handle() {
+  local handle
+  for handle in zmux.1 @7-8 zmux.1@-8 zmux.1@x-8 zmux.1@7- zmux.1@7-y zmux.1@78 zmux.1@7-8-9 ''; do
+    have_record zmux.1 7 8 "$caller_cmd" 0
+    close_handle "$handle"
+    assert_status "$status" 2 || { printf '  handle: "%s"\n' "$handle"; return 1; }
+    assert_one_stderr_line || { printf '  handle: "%s"\n' "$handle"; return 1; }
+    assert_calls "$ZMX_STUB_LOG" 0 || { printf '  handle: "%s"\n' "$handle"; return 1; }
+  done
+  close_handle
+  assert_status "$status" 2
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
+close_of_an_absent_name_does_nothing() {
+  have_record zmux.2 9 10 "$caller_cmd" 0
+  close_handle zmux.1@7-8
+  assert_status "$status" 0
+  assert_no_kill
+  assert_record_kept zmux.2 9 10 "$caller_cmd" 0
+}
+
+close_kills_the_instance_whose_pid_and_created_match() {
+  have_record zmux.3 4242 1797000123 claude 0
+  have_record zmux.4 4243 1797000124 claude 0
+  close_handle zmux.3@4242-1797000123
+  assert_status "$status" 0
+  assert_killed_only zmux.3
+  assert_no_session zmux.3
+  assert_record_kept zmux.4 4243 1797000124 claude 0
+}
+
+close_exits_with_the_status_of_the_kill() {
+  have_record zmux.3 4242 1797000123 claude 0
+  ZMX_STUB_KILL_EXIT=3 close_handle zmux.3@4242-1797000123
+  assert_status "$status" 3
+  assert_killed_only zmux.3
+}
+
+# close_leaves_a_reused_name RECORD_PID RECORD_CREATED RECORD_CMD HANDLE — NAME now
+# belongs to another instance (a record with its own pid= and created=), not the
+# one HANDLE names.
+close_leaves_a_reused_name() {
+  have_record zmux.3 "$1" "$2" "$3" 0
+  close_handle "$4"
+  assert_status "$status" 0
+  assert_one_stderr_line
+  assert_no_kill
+  assert_record_kept zmux.3 "$1" "$2" "$3" 0
+}
+
+close_leaves_a_reused_name_with_the_same_cmd_and_another_pid() {
+  close_leaves_a_reused_name 5555 1797000123 "$caller_cmd" zmux.3@4242-1797000123
+}
+
+close_leaves_a_reused_name_with_the_same_cmd_and_another_created() {
+  close_leaves_a_reused_name 4242 1797000999 "$caller_cmd" zmux.3@4242-1797000123
+}
+
+close_leaves_a_reused_name_held_by_a_human_launch() {
+  close_leaves_a_reused_name 5555 1797000999 claude zmux.3@4242-1797000123
+}
+
+# zmux.1 is gone, and names that start with it hold an instance with the very pid
+# and created the handle names: a name match that is a prefix match would close
+# one of those.
+close_ignores_a_longer_name_with_the_same_instance() {
+  have_record zmux.10 4242 1797000123 "$caller_cmd" 0
+  have_record zmux.1x 4242 1797000123 "$caller_cmd" 0
+  close_handle zmux.1@4242-1797000123
+  assert_status "$status" 0
+  assert_no_kill
+  assert_record_kept zmux.10 4242 1797000123 "$caller_cmd" 0
+  assert_record_kept zmux.1x 4242 1797000123 "$caller_cmd" 0
+}
+
+# The caller's own line leads with an arrow, and a label after cmd repeats the
+# fields a parser might read: the handle names the instance, so it is closed.
+close_reads_its_own_line_past_an_arrow_and_a_decoy_label() {
+  local decoy
+  decoy=$(printf 'cmd=x\tpid=1\tcreated=1')
+  have_record zmux.1 4242 1797000123 "$caller_cmd" 0
+  ZMX_STUB_LABELS=$decoy close_as zmux.1 zmux.1@4242-1797000123
+  assert_status "$status" 0
+  assert_killed_only zmux.1
+  assert_no_session zmux.1
+}
+
+# The same decoy, and a handle for another instance: the real fields say it is
+# not this one, so nothing is closed.
+close_keeps_an_instance_the_decoy_label_does_not_name() {
+  local decoy
+  decoy=$(printf 'cmd=x\tpid=1\tcreated=1')
+  have_record zmux.1 4242 1797000123 "$caller_cmd" 0
+  ZMX_STUB_LABELS=$decoy close_handle zmux.1@4242-1797000999
+  assert_status "$status" 0
+  assert_one_stderr_line
+  assert_no_kill
+  assert_record_kept zmux.1 4242 1797000123 "$caller_cmd" 0
+}
+
+# A list that failed says nothing about who holds the name, so nothing is closed
+# and the caller is told: an absent session is a different answer.
+close_stops_when_the_list_fails() {
+  have_record zmux.3 4242 1797000123 claude 0
+  ZMX_STUB_LIST_FAIL=1 close_handle zmux.3@4242-1797000123
+  assert_status "$status" 1
+  assert_one_stderr_line
+  assert_no_kill
+  assert_record_kept zmux.3 4242 1797000123 claude 0
+}
+
+# --- the lock --------------------------------------------------------------
+
+# detach_bounded [CMD...] — as detach, but the call cannot hang: a lock an earlier
+# call's client kept would show up here as status 124, not as a suite that never
+# ends.
+detach_bounded() {
+  local dir timeout_bin
+  dir=$(project_dir zmux .git)
+  # Resolved before PATH narrows, as `script` and the stubs' tools are.
+  timeout_bin=$(command -v timeout) || {
+    printf 'no timeout on PATH\n' >&2
+    return 1
+  }
+  status=0
+  out=$(
+    cd "$dir" && PATH=$work/bare HOME=$work/home GIT_CEILING_DIRECTORIES=$work \
+      ZMX_SESSION=hcom.9 ZMX_NEW_RUNNER="$work/bin/harness --runner" \
+      "$timeout_bin" 15 "$work/bin/zmx-new" --detach "$@" 2> "$tmp/err"
+  ) || status=$?
+}
+
+# assert_lock_at PATH — a lock file, where the launcher's $ZMX_DIR or runtime dir
+# says it should be.
+assert_lock_at() {
+  if [ ! -f "$1/zmx-new.lock" ]; then
+    printf '  no lock file at %s\n' "$1/zmx-new.lock"
+    return 1
+  fi
+}
+
+# The lock lives beside the sessions a caller could close: in $ZMX_DIR when the
+# caller has one.
+lock_file_lands_in_zmx_dir() {
+  have_record zmux.2 9 10 "$caller_cmd" 0
+  close_handle zmux.1@7-8
+  assert_status "$status" 0
+  assert_lock_at "$ZMX_DIR"
+  assert_record_kept zmux.2 9 10 "$caller_cmd" 0
+}
+
+# And in the runtime dir when $ZMX_DIR is unset, the way a caller who gives no
+# sessions directory runs.
+lock_file_lands_in_the_runtime_dir() {
+  mkdir -p "$work/runtime" || return 1
+  unset ZMX_DIR
+  export XDG_RUNTIME_DIR=$work/runtime
+  close_handle zmux.1@7-8
+  assert_status "$status" 0
+  assert_lock_at "$work/runtime"
+}
+
+# A successful --detach leaves its client attached, so that client must not hold
+# the lock (fd 9 closed before the attach): the next call takes it and the next
+# number. Bounded, because a client that kept the lock hangs this rather than
+# failing it.
+detach_leaves_the_lock_free_for_the_next_call() {
+  hold_clients
+  detach "${caller_argv[@]}"
+  assert_status "$status" 0
+  assert_launched zmux.1 1
+  detach_bounded "${caller_argv[@]}"
+  assert_status "$status" 0
+  assert_launched zmux.2 2
+}
+
+# --close takes the same lock, so while another process holds it no kill can
+# happen; the record stays exactly as seeded until the holder releases.
+close_waits_for_a_held_lock() {
+  local lock=$work/zmx-dir/zmx-new.lock holder closer tries=100 killed_before=0
+  have_record zmux.3 4242 1797000123 claude 0
+  mkfifo "$work/lock-hold" || return 1
+  # The holder: flock on the lock file, as the launcher takes it, then blocking on
+  # a FIFO no one has written yet so the lock is held until this case releases it.
+  (exec 8> "$lock" && "$FLOCK" 8 && read -r _ < "$work/lock-hold") &
+  holder=$!
+  # Until flock cannot take the lock for us, the holder is holding it.
+  while "$FLOCK" -n "$lock" true 2> /dev/null; do
+    tries=$((tries - 1))
+    if [ "$tries" -eq 0 ]; then
+      printf '  the holder never took the lock\n'
+      kill "$holder" 2> /dev/null
+      return 1
+    fi
+    sleep 0.05
+  done
+  close_handle zmux.3@4242-1797000123 &
+  closer=$!
+  sleep 1
+  assert_no_kill || killed_before=1
+  printf 'go\n' > "$work/lock-hold"
+  wait "$holder" || true
+  wait "$closer" || true
+  if [ "$killed_before" -ne 0 ]; then
+    printf '  the kill came while the lock was held\n'
+    return 1
+  fi
+  assert_killed_only zmux.3
+  assert_no_session zmux.3
+}
+
+# hold_the_lock — takes the launcher's lock in a background process, held until
+# release_the_lock writes to $work/lock-hold. Sets $holder; fails if the holder
+# never gets the lock, so a case that waits on it starts from a known state.
+hold_the_lock() {
+  local lock=$work/zmx-dir/zmx-new.lock tries=100
+  mkfifo "$work/lock-hold" || return 1
+  (exec 8> "$lock" && "$FLOCK" 8 && read -r _ < "$work/lock-hold") &
+  holder=$!
+  while "$FLOCK" -n "$lock" true 2> /dev/null; do
+    tries=$((tries - 1))
+    if [ "$tries" -eq 0 ]; then
+      printf '  the holder never took the lock\n'
+      kill "$holder" 2> /dev/null
+      return 1
+    fi
+    sleep 0.05
+  done
+}
+
+release_the_lock() {
+  printf 'go\n' > "$work/lock-hold"
+  wait "$holder" || true
+}
+
+# --detach takes the same lock, so while another process holds it no zmx call is
+# made at all; the launch waits, then picks its number and goes ahead.
+detach_waits_for_a_held_lock() {
+  local early=0
+  hold_the_lock
+  hold_clients
+  detach_background "${caller_argv[@]}"
+  sleep 1
+  assert_calls "$ZMX_STUB_LOG" 0 || early=1
+  release_the_lock
+  wait "$launcher" || true
+  if [ "$early" -ne 0 ]; then
+    printf '  a zmx call came while the lock was held\n'
+    return 1
+  fi
+  status=$(cat "$work/status")
+  out=$(cat "$work/out")
+  assert_status "$status" 0
+  assert_launched zmux.1 1
+  assert_live_clients_at_most 1
+}
+
+# A lock that cannot be taken stops the call: one line on stderr, exit 1, and no
+# zmx call — a kill or a launch nobody could serialise is what it refuses.
+lock_dir_missing_stops_close() {
+  ZMX_DIR=$work/no-such-dir close_handle zmux.3@4242-1797000123
+  assert_status "$status" 1
+  assert_one_stderr_line
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
+lock_dir_missing_stops_detach() {
+  ZMX_DIR=$work/no-such-dir detach "${caller_argv[@]}"
+  assert_status "$status" 1
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
+lock_take_failure_stops_close() {
+  launcher_with_a_failing_flock
+  close_handle zmux.3@4242-1797000123
+  assert_status "$status" 1
+  assert_one_stderr_line
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
+lock_take_failure_stops_detach() {
+  launcher_with_a_failing_flock
+  detach "${caller_argv[@]}"
+  assert_status "$status" 1
+  assert_stdout ''
+  assert_one_stderr_line
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
 # --- escape hatches, aliases, pass-through ---------------------------------
 
 raw_disables_every_rewrite() {
@@ -1098,6 +1830,43 @@ run_case new-identity-git-dir-empty new_falls_back_when_git_names_no_git_dir
 run_case new-worktree-session new_names_a_worktree_session
 run_case new-worktree-numbering new_numbers_a_worktree_separately
 run_case new-identity-in-session new_identity_ignores_a_session
+run_case detach-handle detach_prints_the_handle_of_the_session_it_created
+run_case detach-same-argv detach_stops_its_client_when_the_name_holds_the_callers_argv_without_its_nonce
+run_case detach-human-launch detach_stops_its_client_when_the_name_holds_a_human_launch
+run_case detach-other-nonce detach_stops_its_client_when_the_name_holds_another_calls_nonce
+run_case detach-empty-cmd detach_moves_past_a_session_with_no_cmd
+run_case detach-bare-env detach_moves_past_a_bare_env
+run_case detach-launch-prefix detach_moves_past_a_bare_launch_prefix
+run_case detach-three-attempts detach_gives_up_after_three_attempts_and_kills_nothing
+run_case detach-timeout detach_times_out_when_the_session_never_appears
+run_case detach-late-creation detach_kills_its_own_late_creation
+run_case detach-late-foreign detach_leaves_a_late_session_that_is_not_its_own
+run_case detach-timeout-empty-cmd detach_leaves_a_late_empty_cmd_session_alone
+run_case detach-late-second-attempt detach_kills_the_late_session_of_its_second_attempt
+run_case detach-malformed-pid detach_kills_a_session_whose_handle_would_be_malformed
+run_case detach-no-command detach_with_no_command_is_a_usage_error
+run_case detach-cmd-tab detach_refuses_a_cmd_with_a_tab
+run_case detach-cmd-newline detach_refuses_a_cmd_with_a_newline
+run_case close-malformed close_refuses_a_malformed_handle
+run_case close-absent close_of_an_absent_name_does_nothing
+run_case close-match close_kills_the_instance_whose_pid_and_created_match
+run_case close-status close_exits_with_the_status_of_the_kill
+run_case close-reuse-pid close_leaves_a_reused_name_with_the_same_cmd_and_another_pid
+run_case close-reuse-created close_leaves_a_reused_name_with_the_same_cmd_and_another_created
+run_case close-reuse-human close_leaves_a_reused_name_held_by_a_human_launch
+run_case close-name-prefix close_ignores_a_longer_name_with_the_same_instance
+run_case close-own-line close_reads_its_own_line_past_an_arrow_and_a_decoy_label
+run_case close-decoy-label close_keeps_an_instance_the_decoy_label_does_not_name
+run_case close-list-failure close_stops_when_the_list_fails
+run_case lock-in-zmx-dir lock_file_lands_in_zmx_dir
+run_case lock-in-runtime-dir lock_file_lands_in_the_runtime_dir
+run_case detach-lock-free detach_leaves_the_lock_free_for_the_next_call
+run_case close-waits-for-lock close_waits_for_a_held_lock
+run_case detach-lock-wait detach_waits_for_a_held_lock
+run_case lock-dir-missing-close lock_dir_missing_stops_close
+run_case lock-dir-missing-detach lock_dir_missing_stops_detach
+run_case lock-take-failure-close lock_take_failure_stops_close
+run_case lock-take-failure-detach lock_take_failure_stops_detach
 run_case raw raw_disables_every_rewrite
 run_case alias-attach the_alias_attaches_with_labels
 run_case alias-run the_alias_dispatches_with_state

@@ -94,6 +94,8 @@
               findutils
               diffutils
               gnused
+              # The launcher's tests, which also take a flock: the lock that
+              # serialises --detach and --close.
               util-linux
               # The launcher's worktree cases build fixture repositories.
               git
