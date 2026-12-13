@@ -88,7 +88,8 @@ fresh-as-of: 2026-12-13 · plan authored and reviewed; phases materialised · f6
 - EVD-016..EVD-020 — probe results
 
 ### Open
-- RV-002 F-1 (route probe): criterion transcribed as PHASE-03 EX-1; raiser verification pending (fresh Codex thread)
+- RV-002 F-1 verified by raiser (Opus) against plan PHASE-03 EX-1; raiser re-checks against landed tests under PHASE-03 VA-1
+- design.md wording stale (for reconcile): § The launch handle 'two --detach calls with the same argv produce the same cmd' and § Verification '(two --detach calls with one argv)': the nonce makes their cmds differ; the same-cmd --close test stays (pid+created alone decide)
 - Jail phase gates (design § Jails): --unshare-user in real launcher, runtime --unshare-pid, host-action boundary in HCOM_DIR (also pox), Claude replies + state in a real jail
 - Operator host check (design § Verification, IDE-005 procedure)
 - Revisions owed at implementation: ADR-003 note, DEC-002/VOCABULARY scoped revision, README (design § Governance impact)

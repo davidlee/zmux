@@ -43,7 +43,7 @@ ref   = "SL-001"
 
 [[finding]]
 id = "F-1"
-status = "answered"
+status = "verified"
 severity = "major"
 title = "Close by reusable number can kill a human launch"
 detail = "Codex sidecar, design rev 60, sec-host-flow. The cmd check proves creation at open time, but the preset closed by NAME alone (zmx kill {id}). If the peer ends and a human launch takes that number before a delayed close, close kills the human launch."
@@ -103,6 +103,11 @@ role = "responder"
 disposition = "fix-now"
 route = "probe"
 response = "Accepted; repaired in prose at rev 71 and rev 73 (instance handle NAME@PID-CREATED; launch nonce env ZMX_NEW_LAUNCH=<nonce> prefix making the creation proof exact; check-to-kill limit stated). Route probe. Adversary: the mechanism must hold against a concurrent launcher creating NAME with the same argv (with or without the lock), and against name reuse after the instance ends, whether the new session has the same cmd or another; it need not hold against a lock-free launch that creates NAME between the close check and its kill (accepted limit). Criterion: zmux argv tests against the zmx stub assert that --detach stops its own client and moves on when NAME carries the caller argv without this call's nonce; that --detach never returns or kills a session without the exact nonce cmd; that --close leaves NAME alone when pid or created differ, including the same-cmd case. Host constraint: the phase that implements --detach and --close in zmx-new, with the zmx stub able to report pid, created and cmd per session."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Routed obligation carried: SL-001 plan PHASE-03 (zmx-new --detach and --close, the earliest phase implementing them) holds the F-1 criterion verbatim as EX-1 (plan.toml:118), with the stub's per-session pid/created/cmd required there and gated by VT-1..VT-3 on tests/run-tests.sh and tests/stubs/zmx; the raiser re-verifies EX-1 against the landed tests under PHASE-03 VA-1."
 
 [[finding]]
 id = "F-2"
