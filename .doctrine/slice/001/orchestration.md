@@ -100,6 +100,14 @@ outside `[a-zA-Z0-9_.-]`.
 **PHASE-02.** Small. Watch the in-session split: no argv inside a session is
 still an error.
 
+*C3 outcome (2026-12-13): PHASE-02 5f34e23, completed.* For C4: read the
+red-phase *want* lines, not only that the new cases fail: the test writer's
+in-session case expected an impossible argv, and red looked right. Test
+helpers now include `on_a_tty CMDLINE` (a pty around any shell line, e.g. with
+a redirect). The mutation pass (sed a guard out in a scratch copy of tests/ +
+pkgs/, run the suite) again found a gap; repeat it for --detach/--close.
+`doctrine slice verify-vt 001` takes the slice only, no phase argument.
+
 **PHASE-03.** The riskiest zmux phase. EN-2 first: confirm the `zmx list`
 line format on the host (`zmx list | cat -A`). The stub is driven by call
 count (EX-6). `@date@`/`@sleep@`/`@flock@` substitutions in `default.nix`

@@ -74,6 +74,12 @@ probe:
 - P01 judgement review ($0.065): 7 findings; F1 (unsanitised labels break real zmx) confirmed and fixed, F3/F5/F7 fixed, F4/F6 accepted (Autonomy log).
 - P01 implement, review fixes ($0.028): green first pass.
 
+### C3 pi passes (PHASE-02)
+- P02 implement, test writer ($0.019): 8 cases, red-first; in-session case expected the command name twice (would never go green), which the orchestrator missed at red — the code worker flagged it rather than bending the launcher. Fixed by orchestrator.
+- P02 implement, code + README ($0.052): green apart from that test; clean.
+- P02 judgement review ($0.026): 6 findings; F3 (header comment) fixed; F4 (glob in runner) and F6 (empty ZMX_SESSION) accepted (Autonomy log); F1/F2 rejected (argv[0] is the command, `zmx-new --help` execs `--help`), F5 rejected (the zmux.1 iteration catches a session-first ordering).
+- Orchestrator mutation pass (9 mutants on the launcher, scratch copy): stdin-only and stdout-only tty checks survived; added new-runner-one-end + `on_a_tty` helper; both killed.
+
 ## Harvest
 <!-- single-copy: updated in place each harvest; ids only, never restated content -->
 fresh-as-of: 2026-12-13 · plan authored and reviewed; phases materialised · f633cba
@@ -140,3 +146,6 @@ Preflight, 2026-12-13 (seat that sketched orchestration.md). Charters point here
 - PHASE-01 · $HOME compared by physical path (pwd -P); empty git-dir line falls back · review F3/F7, keeps EX-1's "$HOME is never a project" under symlinks · decided
 - PHASE-01 · stale (prunable) worktree admin dirs still count when comparing folded admin names; accepted · git keeps them until prune; design already accepts identifiers changing as worktrees come and go · decided
 - PHASE-09 · caller-given empty `project=`/`id=` counts as given (zmx then clears the label); accepted · a caller's explicit labels are the caller's, as with `zmx set` (VOCABULARY § project, id: claims) · decided
+- PHASE-02 · ZMX_NEW_RUNNER is word-split with pathname expansion (no `set -f`), as ZMX_LAUNCHER is · design: "word-split like ZMX_LAUNCHER"; parity over a second rule (review F4) · decided
+- PHASE-02 · set-but-empty ZMX_SESSION still counts as outside a session · unchanged pre-phase semantics; zmx sets it non-empty (review F6) · decided
+- PHASE-02 · test helper `on_a_tty` and a one-end-terminal case added after the mutation pass · the old runs_directly gap carried over; two mutants survived · decided
