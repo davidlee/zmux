@@ -37,7 +37,7 @@ is the real zmx byte for byte.
 
 ### the launcher
 
-`zmx-new` runs a command in a new `<project>.<n>` session, so `claude`, `codex` and
+`zmx-new` runs a command in a new `<identifier>.<nn>` session, so `claude`, `codex` and
 the devshell shorthands land in one without being asked. [`zx`](#integrations) is a
 thin wrapper over it, which resembles zp.
 
@@ -63,7 +63,8 @@ for the other tiling window manager.
 
 ## design principles
 
-- **A session is named `<project>.<id>`.** The dot is what zmx's own examples
+- **A session is named `<prefix>.<id>`**, the prefix being the project unless the
+  caller labels it otherwise (`zmx-new` puts the worktree there). The dot is what zmx's own examples
   use, and what its prefix matching suits: `zmx kill 'zmux.*'`.
 - **The name is convenience; labels are truth.** The wrapper reads the name once,
   at creation. After that, group by the labels and never parse the name again.
@@ -90,16 +91,40 @@ for the other tiling window manager.
 This section is the summary. The contract is [`VOCABULARY.md`](VOCABULARY.md).
 
 ```
-zmux.tests            the name, passed to zmx unchanged
-──┬─ ──┬──
-  │    └── id=tests        tells sessions in a project apart
-  └─────── project=zmux    the repo's directory name, dots folded to _
+zmux-fix.2            the name, passed to zmx unchanged
+───┬──── ┬
+   │     └── id=2           tells sessions in a project apart
+   └─────── project=zmux    the repo's project ID; the worktree is in the name
 ```
 
 A name holds one dot, and it is the separator. `project` is the unit of grouping. `id` is
 either a number (`zmux.1`, the next one up) or a word saying what the session is
 for (`zmux.tests`). Use `id` for a purpose known at creation. A session can't be renamed,
 so a purpose that emerges later goes in a `role` label: `zmx set zmux.1 role=test-runner`.
+
+Three words say where a session belongs:
+
+| term | meaning | example |
+| ---- | ------- | ------- |
+| project | the repository, by its directory name with dots folded to `_`: one project, however many worktrees it has | `zmux` |
+| identifier | the project, plus `-<worktree>` in a linked worktree | `zmux-fix` |
+| name | `<identifier>.<nn>`, `nn` one above the highest in use for that identifier | `zmux-fix.2` |
+
+A part is sanitised the way the wrapper sanitises a name's parts, so the name and its
+`project` label always agree: dots to `_`, and every other character outside
+`[a-zA-Z0-9_-]` to `-`. A repository named `c++` is `c--`.
+
+The name carries the worktree; the `project` label does not, so every worktree of a repo
+groups as one project. `zmx-new` asks git, so a linked worktree is found by git's own
+record and not by its path. A worktree's name loses the repository's prefix unless that
+would repeat another worktree's: in `repo`, worktrees `fix` and `repo-fix` are `repo-fix`
+and `repo-repo-fix`. Outside git, and in a bare or separate git dir, the nearest
+directory holding `.git`, `.jj` or `.project`, or the working directory itself, names the
+project and the identifier is the project.
+
+`zmx-new --identity` prints the two values for the working directory, one per line
+(`project=zmux`, `identifier=zmux-fix`), and exits. Other tools call it rather than
+deriving them again.
 
 What the wrapper does with a name when it creates a session:
 
@@ -112,6 +137,7 @@ What the wrapper does with a name when it creates a session:
 | `Zmux.Tests` | `project=Zmux id=Tests`: case is kept |
 | `my.repo.1` | refused, exit 2: more than one dot |
 | `.hidden`, `p.`, `.` | refused, exit 2: a part is empty |
+| `zmux-fix.2`, given `--labels 'project=zmux id=2'` | `project=zmux id=2`: a caller's `project` or `id` wins, and only the missing ones are derived |
 
 A project name that contains a dot has to be folded to `_` by the caller, before
 the name is composed. An existing session with a refused name, such as one made
@@ -123,7 +149,7 @@ with `ZMX_RAW=1`, can still be reached, and stays unlabelled.
 | ------ | ---------- | ------------ | -------- |
 | zp, a repo row | `<repo>.<n>`: dots folded to `_`, `n` one above the highest in use | wrapper | no change. Repo rows need `ZP_ROOT` or path arguments, and the intended setup has neither, so this path is normally unused |
 | zp, a typed name | the query as typed | wrapper, if dotted | no change. Type `zmux.tests`, not `tests` |
-| `zmx-new` | `<project>.<n>` for the nearest project above the working directory, or the directory itself, dots folded to `_`, `n` as zp's | wrapper | no change |
+| `zmx-new` | `<identifier>.<nn>`: the repository found through git, plus `-<worktree>` for a linked one; otherwise the nearest directory holding `.git`, `.jj` or `.project`, or the working directory itself, dots folded to `_`. `nn` counts per identifier | wrapper, given `project=<project ID> id=<nn>` | `--identity` prints both for other tools |
 | `zx` | as `zmx-new`, for a project picked from zoxide | wrapper | no change. This is the normal way to start a session |
 | Emacs, a new terminal | `<project>.<n>`, as zp's. Outside a project, the directory's name stands in for `project` | wrapper | no change |
 | Emacs, `my/zmx-project` | `<project>.<id>`, with an id you type | wrapper | no change |
@@ -221,7 +247,7 @@ touches it lives with the tool it belongs to, in the operator's config repos:
   `◐` working, `🔔` blocked, `●` done, `⊘` failed. Set `ZP_LABEL_MARKS` to change
   the marks (`key=value=mark` entries), or to empty to turn them off.
 - **`zx`** starts a session in an active project: pick one with fzf, and it attaches
-  `<project>.<n>` from that directory. `active-projects` lists zoxide's project
+  `<identifier>.<nn>` from that directory. `active-projects` lists zoxide's project
   directories in frecency order. Both are zsh functions, so only zsh can call them.
 - **pi-zmx** is a pi extension, not packaged here. The host and jail homes pin the fork
   by commit because upstream reports a timed-out `zmx_run` as a success. It loads on

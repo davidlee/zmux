@@ -57,6 +57,8 @@
           gnused
           # Gives the launcher's tests a terminal.
           util-linux
+          # Gives the launcher's tests repositories and worktrees to name.
+          git
           # The harness hooks' tests run on node's own runner.
           nodejs
         ];
@@ -93,6 +95,8 @@
               diffutils
               gnused
               util-linux
+              # The launcher's worktree cases build fixture repositories.
+              git
             ];
           } ''
             cp -r ${wrapperSrc} source

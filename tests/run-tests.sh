@@ -28,8 +28,14 @@ work=$tmp/work
 # the machine with no usable user systemd. The stubs are pure shell, so an
 # empty PATH is enough to run them.
 setup() {
+  # git, resolved once here, before any PATH narrows, and substituted into the
+  # launcher exactly as the derivation substitutes @git@.
+  GIT=$(command -v git) || {
+    printf 'no git on PATH\n' >&2
+    return 1
+  }
   rm -rf -- "$work"
-  mkdir -p "$work/bin" "$work/bare" "$work/zmx-argv" "$work/sd-argv" "$work/harness-argv"
+  mkdir -p "$work/bin" "$work/bare" "$work/home" "$work/zmx-argv" "$work/sd-argv" "$work/harness-argv"
   : > "$work/sessions"
   printf '0\n' > "$work/zmx-seq"
   printf '0\n' > "$work/sd-seq"
@@ -45,7 +51,7 @@ setup() {
   sed "s|@zmx@|$work/bin/zmx-stub|" "$wrapper_src" > "$work/bin/zmx" || return 1
   chmod 0755 "$work/bin/zmx"
   install -m 0755 "$here/stubs/harness" "$work/bin/harness" || return 1
-  sed "s|@zmx@|$work/bin/zmx|" "$launcher_src" > "$work/bin/zmx-new" || return 1
+  sed "s|@zmx@|$work/bin/zmx|; s|@git@|$GIT|" "$launcher_src" > "$work/bin/zmx-new" || return 1
   chmod 0755 "$work/bin/zmx-new"
 }
 
@@ -55,15 +61,21 @@ zmx_bare() { PATH=$work/bare "$work/bin/zmx" "$@"; }
 
 # The launcher, from a directory, with and without a terminal. `script` gives it a
 # pty and is resolved before PATH narrows; -e carries the launcher's status out.
+# GIT_CEILING_DIRECTORIES=$work keeps the launcher's own git discovery inside
+# the fixture, so a repository enclosing $tmp can never leak in.
 launcher_argv() {
-  printf 'cd %q && PATH=%q HOME=%q' "$1" "$work/bare" "$work/home"
+  printf 'cd %q && PATH=%q HOME=%q GIT_CEILING_DIRECTORIES=%q' \
+    "$1" "$work/bare" "$work/home" "$work"
   shift
   printf ' %q' "$work/bin/zmx-new" "$@"
 }
 # `script` runs its command through $SHELL, which may be a login-refusing shell
 # (nologin in a sandbox); the fixture's world needs only sh.
 new_on_a_tty() { SHELL=$(command -v sh) script -qefc "$(launcher_argv "$@")" /dev/null > /dev/null; }
-new_off_a_tty() { (cd "$1" && shift && PATH=$work/bare HOME=$work/home "$work/bin/zmx-new" "$@"); }
+new_off_a_tty() {
+  (cd "$1" && shift && PATH=$work/bare HOME=$work/home \
+    GIT_CEILING_DIRECTORIES=$work "$work/bin/zmx-new" "$@")
+}
 
 # A directory under the fixture's $HOME, holding the given project markers.
 project_dir() {
@@ -76,6 +88,52 @@ project_dir() {
 
 # Seed an existing session, as another zmx already created it.
 have_session() { printf '%s\n' "$1" >> "$work/sessions"; }
+
+# Fixture git: hermetic (its own HOME, no system or user config, a fixed
+# identity), so no host configuration reaches a repository the cases assert on.
+fixture_git() {
+  env -u XDG_CONFIG_HOME HOME="$work/home" GIT_CONFIG_NOSYSTEM=1 \
+    "$GIT" -c user.name=t -c user.email=t@t -c commit.gpgsign=false "$@"
+}
+
+# A fixture repository with one commit: prints its path. Extra arguments go to
+# `git init` (a separate git dir, say).
+fixture_repo() {
+  local dir=$work/home/$1
+  shift
+  mkdir -p "$dir" || return 1
+  fixture_git init -q "$@" "$dir" || return 1
+  : > "$dir/f" || return 1
+  fixture_git -C "$dir" add f || return 1
+  fixture_git -C "$dir" commit -qm one || return 1
+  printf '%s' "$dir"
+}
+
+# A launcher whose git answers with a single line, as one that names a common
+# dir but no git dir would: the pair is no answer, so the markers decide.
+launcher_with_git_saying() {
+  printf '#!/bin/sh\nprintf "%%s\\n" %q\n' "$1" > "$work/bin/git-stub" || return 1
+  chmod 0755 "$work/bin/git-stub" || return 1
+  sed "s|@zmx@|$work/bin/zmx|; s|@git@|$work/bin/git-stub|" "$launcher_src" > "$work/bin/zmx-new" || return 1
+  chmod 0755 "$work/bin/zmx-new"
+}
+
+# A bare fixture repository, which needs no commit: prints its path.
+fixture_bare_repo() {
+  local dir=$work/home/$1
+  mkdir -p "$dir" || return 1
+  fixture_git init -q --bare "$dir" || return 1
+  printf '%s' "$dir"
+}
+
+# A linked worktree of REPO at $work/home/NAME, on its own branch: prints its
+# path. Extra arguments go to `git worktree add` (`--relative-paths`).
+fixture_worktree() {
+  local repo=$1 name=$2
+  shift 2
+  fixture_git -C "$repo" worktree add -q -b "$name" "$@" "$work/home/$name" || return 1
+  printf '%s' "$work/home/$name"
+}
 
 # --- assertions ------------------------------------------------------------
 
@@ -517,6 +575,23 @@ assert_ran_directly() {
   assert_argv "$HARNESS_STUB_LOG" 1 "$@"
 }
 
+# assert_identity DIR PROJECT IDENTIFIER — `--identity` prints the two derived
+# values, one per line, exits 0, and runs no zmx command.
+assert_identity() {
+  local out want
+  if ! out=$(new_off_a_tty "$1" --identity 2> "$tmp/err"); then
+    printf '  --identity failed: %s\n' "$(tr '\n' '|' < "$tmp/err")"
+    return 1
+  fi
+  want=$(printf 'project=%s\nidentifier=%s' "$2" "$3")
+  if [ "$out" != "$want" ]; then
+    printf '  --identity got:  %s\n' "$(printf '%s' "$out" | tr '\n' '|')"
+    printf '  --identity want: %s\n' "$(printf '%s' "$want" | tr '\n' '|')"
+    return 1
+  fi
+  assert_calls "$ZMX_STUB_LOG" 0
+}
+
 new_starts_the_first_session_of_a_project() {
   new_on_a_tty "$(project_dir zmux .git)" "$work/bin/harness"
   assert_attached attach --labels 'project=zmux id=1' zmux.1 "$work/bin/harness"
@@ -614,6 +689,184 @@ new_keeps_the_status_of_a_direct_run() {
   local status=0
   HARNESS_STUB_EXIT=7 new_off_a_tty "$(project_dir zmux .git)" "$work/bin/harness" || status=$?
   assert_status "$status" 7
+}
+
+# --- zmx-new: project identity through git --------------------------------
+
+new_identity_in_a_repository() {
+  assert_identity "$(fixture_repo repo)" repo repo
+}
+
+new_identity_from_a_subdirectory() {
+  local dir
+  dir=$(fixture_repo repo)
+  mkdir -p "$dir/pkgs/zmx"
+  assert_identity "$dir/pkgs/zmx" repo repo
+}
+
+new_identity_in_a_worktree() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" docs > /dev/null
+  assert_identity "$work/home/docs" repo repo-docs
+}
+
+# git records the gitdir of a linked worktree either absolute or, from git
+# 2.48 with --relative-paths, relative to the worktree.
+new_identity_in_a_worktree_with_a_relative_gitdir() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" docs --relative-paths > /dev/null
+  assert_identity "$work/home/docs" repo repo-docs
+}
+
+new_strips_a_project_prefixed_worktree_name() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" fix > /dev/null
+  fixture_worktree "$repo" repo-fix > /dev/null
+  assert_identity "$work/home/fix" repo repo-fix
+  assert_identity "$work/home/repo-fix" repo repo-repo-fix
+}
+
+new_keeps_a_worktree_part_that_collides_with_no_other() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" fix > /dev/null
+  fixture_worktree "$repo" repo-fix > /dev/null
+  fixture_worktree "$repo" repo-docs > /dev/null
+  assert_identity "$work/home/repo-docs" repo repo-docs
+}
+
+new_folds_worktree_names_before_comparing_them() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" fix_v2 > /dev/null
+  fixture_worktree "$repo" repo-fix.v2 > /dev/null
+  assert_identity "$work/home/fix_v2" repo repo-fix_v2
+  assert_identity "$work/home/repo-fix.v2" repo repo-repo-fix_v2
+}
+
+# The other side of the comparison is folded too: repo-fix_v2 strips to fix_v2,
+# which is what fix.v2 folds to.
+new_folds_the_other_worktree_names_too() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" fix.v2 > /dev/null
+  fixture_worktree "$repo" repo-fix_v2 > /dev/null
+  assert_identity "$work/home/fix.v2" repo repo-fix_v2
+  assert_identity "$work/home/repo-fix_v2" repo repo-repo-fix_v2
+}
+
+# The name and the label are one rule: a project or worktree part is folded
+# then sanitised the way the wrapper sanitises a name's parts, so real zmx takes
+# the labels it is given.
+new_sanitises_a_project_like_a_label() {
+  local dir
+  dir=$(fixture_repo 'my project')
+  assert_identity "$dir" my-project my-project
+  new_on_a_tty "$dir" "$work/bin/harness"
+  assert_attached attach --labels 'project=my-project id=1' my-project.1 "$work/bin/harness"
+}
+
+new_sanitises_a_marker_project_like_a_label() {
+  assert_identity "$(project_dir 'c++')" c-- c--
+}
+
+new_sanitises_a_worktree_like_a_label() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" 'docs+v2' > /dev/null
+  assert_identity "$work/home/docs+v2" repo repo-docs-v2
+}
+
+# Folding can merge names git keeps apart: both are repo-fix_v2, and their
+# sessions share one number sequence.
+new_accepts_worktree_names_that_fold_together() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" fix.v2 > /dev/null
+  fixture_worktree "$repo" fix_v2 > /dev/null
+  assert_identity "$work/home/fix.v2" repo repo-fix_v2
+  assert_identity "$work/home/fix_v2" repo repo-fix_v2
+  have_session repo-fix_v2.1
+  new_on_a_tty "$work/home/fix_v2" "$work/bin/harness"
+  assert_attached attach --labels 'project=repo id=2' repo-fix_v2.2 "$work/bin/harness"
+}
+
+new_falls_back_for_a_separate_git_dir() {
+  assert_identity "$(fixture_repo sep --separate-git-dir="$work/sep-store")" sep sep
+}
+
+new_falls_back_in_a_bare_repository() {
+  assert_identity "$(fixture_bare_repo bare)" bare bare
+}
+
+new_identity_needs_no_marker() {
+  assert_identity "$(project_dir plain)" plain plain
+}
+
+new_identity_takes_a_jj_marker() {
+  assert_identity "$(project_dir jjproj .jj)" jjproj jjproj
+}
+
+new_identity_takes_a_project_marker() {
+  local dir
+  dir=$(project_dir flakes .project)
+  mkdir -p "$dir/agents"
+  assert_identity "$dir/agents" flakes flakes
+}
+
+# $HOME is never a project, even a real git repository: a directory under it is
+# named by today's rule, after its own basename.
+new_identity_never_names_the_home_repository() {
+  local dir=$work/home/notes/daily
+  fixture_git init -q "$work/home" || return 1
+  fixture_git -C "$work/home" commit -q --allow-empty -m one || return 1
+  mkdir -p "$dir"
+  assert_identity "$dir" daily daily
+  new_on_a_tty "$dir" "$work/bin/harness"
+  assert_attached attach --labels 'project=daily id=1' daily.1 "$work/bin/harness"
+}
+
+# $HOME through a symlink is still $HOME: its physical path is the one that
+# must never name a project.
+new_identity_never_names_a_symlinked_home() {
+  local dir=$work/home/notes/daily
+  fixture_git init -q "$work/realhome" || return 1
+  fixture_git -C "$work/realhome" commit -q --allow-empty -m one || return 1
+  rm -rf -- "${work:?}/home" || return 1
+  ln -s realhome "$work/home" || return 1
+  mkdir -p "$dir" || return 1
+  assert_identity "$dir" daily daily
+}
+
+# A git that names one directory has not named a repository here.
+new_falls_back_when_git_names_no_git_dir() {
+  launcher_with_git_saying "$work/elsewhere/.git"
+  assert_identity "$(project_dir plain)" plain plain
+}
+
+new_names_a_worktree_session() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" docs > /dev/null
+  new_on_a_tty "$work/home/docs" "$work/bin/harness"
+  assert_attached attach --labels 'project=repo id=1' repo-docs.1 "$work/bin/harness"
+}
+
+new_numbers_a_worktree_separately() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" docs > /dev/null
+  have_session repo.1
+  have_session repo.3
+  new_on_a_tty "$work/home/docs" "$work/bin/harness"
+  assert_attached attach --labels 'project=repo id=1' repo-docs.1 "$work/bin/harness"
+}
+
+new_identity_ignores_a_session() {
+  ZMX_SESSION=repo-docs.2 assert_identity "$(fixture_repo repo)" repo repo
 }
 
 # --- escape hatches, aliases, pass-through ---------------------------------
@@ -735,6 +988,29 @@ run_case new-no-terminal new_runs_directly_without_a_terminal
 run_case new-subcommand new_runs_a_subcommand_directly
 run_case new-one-shot new_runs_a_one_shot_flag_directly
 run_case new-direct-status new_keeps_the_status_of_a_direct_run
+run_case new-identity new_identity_in_a_repository
+run_case new-identity-subdir new_identity_from_a_subdirectory
+run_case new-identity-worktree new_identity_in_a_worktree
+run_case new-identity-worktree-relative new_identity_in_a_worktree_with_a_relative_gitdir
+run_case new-worktree-strip new_strips_a_project_prefixed_worktree_name
+run_case new-worktree-part-free new_keeps_a_worktree_part_that_collides_with_no_other
+run_case new-worktree-fold-compare new_folds_worktree_names_before_comparing_them
+run_case new-worktree-fold-compare-other new_folds_the_other_worktree_names_too
+run_case new-worktree-fold-collision new_accepts_worktree_names_that_fold_together
+run_case new-worktree-sanitise new_sanitises_a_project_like_a_label
+run_case new-marker-sanitise new_sanitises_a_marker_project_like_a_label
+run_case new-worktree-sanitise-part new_sanitises_a_worktree_like_a_label
+run_case new-identity-separate-git-dir new_falls_back_for_a_separate_git_dir
+run_case new-identity-bare new_falls_back_in_a_bare_repository
+run_case new-identity-no-marker new_identity_needs_no_marker
+run_case new-identity-jj new_identity_takes_a_jj_marker
+run_case new-identity-project-marker new_identity_takes_a_project_marker
+run_case new-identity-home-repo new_identity_never_names_the_home_repository
+run_case new-identity-home-symlink new_identity_never_names_a_symlinked_home
+run_case new-identity-git-dir-empty new_falls_back_when_git_names_no_git_dir
+run_case new-worktree-session new_names_a_worktree_session
+run_case new-worktree-numbering new_numbers_a_worktree_separately
+run_case new-identity-in-session new_identity_ignores_a_session
 run_case raw raw_disables_every_rewrite
 run_case alias-attach the_alias_attaches_with_labels
 run_case alias-run the_alias_dispatches_with_state
