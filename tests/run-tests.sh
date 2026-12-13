@@ -192,6 +192,36 @@ attach_keeps_a_callers_labels_and_adds_its_own() {
   assert_argv "$ZMX_STUB_LOG" 2 attach --labels 'role=worker project=p id=i' p.i
 }
 
+attach_caller_given_labels_win() {
+  zmx_bare attach --labels 'project=zmux id=3' p.i
+  assert_calls "$ZMX_STUB_LOG" 2
+  assert_argv "$ZMX_STUB_LOG" 2 attach --labels 'project=zmux id=3' p.i
+}
+
+attach_derives_only_the_missing_project() {
+  zmx_bare attach --labels project=zmux p.i
+  assert_calls "$ZMX_STUB_LOG" 2
+  assert_argv "$ZMX_STUB_LOG" 2 attach --labels 'project=zmux id=i' p.i
+}
+
+attach_derives_only_the_missing_id() {
+  zmx_bare attach --labels 'id=7 role=w' p.i
+  assert_calls "$ZMX_STUB_LOG" 2
+  assert_argv "$ZMX_STUB_LOG" 2 attach --labels 'id=7 role=w project=p' p.i
+}
+
+attach_keeps_the_callers_word_order() {
+  zmx_bare attach --labels 'role=w id=9 project=q' p.i
+  assert_calls "$ZMX_STUB_LOG" 2
+  assert_argv "$ZMX_STUB_LOG" 2 attach --labels 'role=w id=9 project=q' p.i
+}
+
+attach_a_look_alike_key_is_not_the_key() {
+  zmx_bare attach --labels 'myproject=x xid=1' p.i
+  assert_calls "$ZMX_STUB_LOG" 2
+  assert_argv "$ZMX_STUB_LOG" 2 attach --labels 'myproject=x xid=1 project=p id=i' p.i
+}
+
 attach_passes_a_callers_labels_through_on_an_undotted_name() {
   zmx_bare attach --labels role=worker dev
   assert_calls "$ZMX_STUB_LOG" 1
@@ -652,6 +682,11 @@ run_case attach-names-and-labels attach_names_and_labels_at_creation
 run_case attach-undotted attach_leaves_an_undotted_name_alone
 run_case attach-existing attach_never_relabels_an_existing_session
 run_case attach-caller-labels attach_keeps_a_callers_labels_and_adds_its_own
+run_case attach-caller-wins attach_caller_given_labels_win
+run_case attach-caller-wins-project attach_derives_only_the_missing_project
+run_case attach-caller-wins-id attach_derives_only_the_missing_id
+run_case attach-caller-wins-order attach_keeps_the_callers_word_order
+run_case attach-caller-lookalike attach_a_look_alike_key_is_not_the_key
 run_case attach-caller-labels-undotted attach_passes_a_callers_labels_through_on_an_undotted_name
 run_case attach-scope attach_births_the_session_in_its_own_scope
 run_case attach-bare-fallback attach_settles_for_bare_zmx_when_no_launcher_is_usable

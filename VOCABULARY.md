@@ -6,13 +6,21 @@ ADR-002, in `.doctrine/`.
 
 ## Name
 
-    <project>.<id>
+    <prefix>.<id>
 
-One dot separates project from id, and a name holds no other. The split is
+One dot separates prefix from id, and a name holds no other. The split is
 unambiguous, which is the only place a name has to be unambiguous: a human
 reading `zmx ls`.
 
-Deriving the labels from the name a caller gives:
+The prefix is the project unless the caller says otherwise: a caller may pass
+its own `project` and `id` labels (see [project, id](#project-id)), and then the
+prefix is only part of the address. `zmx-new` uses this: it names a session
+`<identifier>.<nn>`, where the identifier carries a worktree, and labels it with
+the repository's project (DEC-014). That is `zmx-new`'s allocation convention,
+not a rule for other callers; the one-dot form is the rule for every caller.
+
+Deriving the labels from the name a caller gives (a derived `project` or `id`
+is written only where the caller passed none):
 
 1. A name with no dot is **undotted**: it gets no labels and returns no project.
    Ungrouped and honest beats grouped and wrong.
@@ -39,14 +47,17 @@ Two required, one interpreted, one for display, everything else freeform.
 
 | key       | written by                                        | values                                                  |
 | --------- | ------------------------------------------------- | ------------------------------------------------------- |
-| `project` | the dispatcher, once, at creation                 | the first name part, sanitised                          |
-| `id`      | the dispatcher, once, at creation                 | the second name part, sanitised                         |
+| `project` | the dispatcher, once, at creation                 | the caller's, else the first name part, sanitised       |
+| `id`      | the dispatcher, once, at creation                 | the caller's, else the second name part, sanitised      |
 | `state`   | the dispatcher, or the harness for `blocked`      | `working`, `done`, `failed`, `blocked`; absent = unknown |
 
 ### project, id
 
 Written together, only when the wrapper creates the session. `zmx attach` writes
-them atomically with `--labels`. `zmx run` takes no labels, so it creates the
+them atomically with `--labels`. A caller's `--labels` that already holds
+`project` or `id` wins: the wrapper derives from the name only the keys the
+caller did not give, and adds them after the caller's own labels, so no key
+appears twice. `zmx run` takes no labels, so it creates the
 session and then calls `zmx set`; a wrapper that dies between the two leaves an
 unlabelled session.
 

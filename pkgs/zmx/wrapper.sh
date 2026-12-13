@@ -67,13 +67,25 @@ derive() {
 }
 
 # A repeated --labels is not additive, so the caller's labels and ours are one
-# token. Ours come last and win: they are
-# derived from the name the caller just gave.
+# token. The caller's win: their words pass through untouched and in order, a
+# key they already gave is never written twice, and a derived key is appended,
+# project before id, only where the caller left a gap. Keys are matched as whole
+# words, so `myproject=` and `xid=` are gaps like any other.
 attach_labels() {
-  if [ -n "$1" ]; then
-    printf '%s project=%s id=%s' "$1" "$project" "$id"
+  caller=$1
+  fill=
+  case " $caller " in
+    *' project='*) ;;
+    *) fill="project=$project" ;;
+  esac
+  case " $caller " in
+    *' id='*) ;;
+    *) fill="${fill:+$fill }id=$id" ;;
+  esac
+  if [ -n "$caller" ] && [ -n "$fill" ]; then
+    printf '%s %s' "$caller" "$fill"
   else
-    printf 'project=%s id=%s' "$project" "$id"
+    printf '%s' "${caller:-$fill}"
   fi
 }
 

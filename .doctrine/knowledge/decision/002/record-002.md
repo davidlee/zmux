@@ -10,3 +10,5 @@ exactly (EVD-003).
 - It folded dots inside a part to `-`, so `a.b.c` became `project=a id=b-c`. Since 0.1.2 the
   wrapper refuses that name (`derive` in `pkgs/zmx/wrapper.sh`).
 - `project` and `id` keep the name's case, also since 0.1.2.
+- Since SL-001 (DEC-014), a caller-given `project` or `id` label wins over the one derived from
+  the name, so the prefix is not always the project. The one-dot form still holds for every caller.
