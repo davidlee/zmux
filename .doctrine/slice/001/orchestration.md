@@ -1,0 +1,156 @@
+# SL-001 orchestration sketch
+
+A working plan for driving SL-001's phases with `/super-orchestrator` (the
+seat) chartering `sub-orchestrator`s that delegate to quotient pi workers
+(`/pi-orchestrate`). This file is not a contract: the seat and the
+sub-orchestrators update it as the run teaches them. Authority stays with
+`plan.toml` (criteria), `design.md` (behaviour) and the user's rulings
+(notes.md § Implementation run).
+
+## Shape of the run
+
+Two repositories, nine phases, and a handful of steps that only the user can
+take (pushes, home switch, live checks with real credentials). The run is
+therefore split into **two unattended legs** with a user gate between them.
+
+```
+LEG A (unattended)                                    USER GATE
+  C1  PHASE-04 hcom package        (nix-config)  ──┐   ship zmux, home-switch,
+  C2  PHASE-09 + PHASE-01          (zmux)          │   uv uninstall hcom,
+  C3  PHASE-02                     (zmux)          │   live VH checks (05, 06 EX-6),
+  C4  PHASE-03 (+ F-1 re-verify)   (zmux)          ├─▶ push nix-config,
+  C5  PHASE-05 code + checks       (nix-config)    │   re-lock dev-envs
+  C6  PHASE-06 code + agent gates  (nix-config)  ──┘
+                                                       LEG B (unattended, then user)
+                                                         C7  PHASE-07
+                                                         C8  PHASE-08 records sweep
+                                                         user: operator host check
+                                                         → /audit SL-001
+```
+
+- **PHASE-04 first.** It has no zmux dependency, and its failure mode (the
+  source build needs a debugging loop → the user takes it over, design §
+  Packaging) is best surfaced while the user is still around.
+- **Charter sizes.** PHASE-03 and PHASE-06 are heavy (locking/polling/race
+  matrix; jail argv + dispatcher + gates): one phase per charter. PHASE-09 is
+  small and pairs with PHASE-01. PHASE-02 is small, but sits between two
+  heavy phases in the authored order, so it gets its own charter.
+- **What "done" means in leg A.** A phase whose remaining criteria are VH
+  (human) checks gated on the user's ship/push is code-complete: commit it,
+  leave its phase status `in_progress`, and list the open VH ids in the
+  hand-back. Do not fake a VH.
+
+## Who does what
+
+| Work | Default | Escalate to | Never |
+|---|---|---|---|
+| Phase sheet (/phase-plan) | sub-orchestrator itself (it holds the context) | — | pi |
+| Tests (red) from EX criteria | pi `implement` | **Sonnet** for PHASE-03 EX-1/EX-2/EX-4 (RV-002 F-1 contract tests, negative controls) and PHASE-06 EX-1/EX-7 (argv order, alias check) | — |
+| Code (green) + refactor | pi `implement` | Sonnet after two failed pi passes | — |
+| nix-config files outside `~/flakes` (`~/.config/zsh/functions.zsh`, `~/nushell/mod/pi-dev/mod.nu`) | sub-orchestrator or Sonnet (pi cannot see them) | — | — |
+| `nix build` / `nix flake check` | sub-orchestrator on the host (no form has nix) | — | pi |
+| First-pass code review | pi `judgement` per phase | — | — |
+| Trust-boundary review | **Opus**: PHASE-03 (kill only proven instances), PHASE-06 (jail argv, alias check, host-action boundary EX-5) | — | — |
+| Doctrine state, commits, notes | sub-orchestrator | — | any worker |
+| RV-002 F-1 raiser re-check (PHASE-03 VA-1) | seat, fresh **Opus** after C4 | — | the C4 sub-orchestrator (it built the thing) |
+
+Codex is out for this run (user's Codex budget is exhausted). Opus replaces
+it for critique and review.
+
+## Per-phase notes and failure modes
+
+**PHASE-04 hcom package.** `rustPlatform.buildRustPackage` from upstream at
+0.7.31 with `cargoHash`. pi drafts the .nix; the sub-orchestrator iterates the
+hash on the host (`nix build ~/flakes/agents#hcom`). Failure mode: build
+errors beyond a hash fix → stop, escalate to the user (fallback: wheel +
+autoPatchelfHook). Overlay wiring (EX-2) touches `~/flakes/overlays/agents.nix`
+or `agentsOverlay`. VH-1 (switch, `uv tool uninstall`) is the user's.
+
+**PHASE-09 + PHASE-01.** Wrapper token form first (EX-1: drop the derived
+key when the caller gives it). Then identity: scratch git repositories in the
+fixture (`git -c user.name=t -c user.email=t@t commit`), relative `gitdir`
+worktrees (`git worktree add --relative-paths` exists in git ≥ 2.48), real git
+at `$HOME`. Failure modes: tests that pass on the host's git config but not
+in the fixture's empty HOME; `nix flake check` lacking git (EX-4 adds it).
+`git` in the pi form is `git-guarded`: if the guard refuses fixture
+operations, turn it off in that fixture's env (`GIT_GUARD=off`) since a
+fixture repo is not the user's repo; record it.
+
+**PHASE-02.** Small. Watch the in-session split: no argv inside a session is
+still an error.
+
+**PHASE-03.** The riskiest zmux phase. EN-2 first: confirm the `zmx list`
+line format on the host (`zmx list | cat -A`). The stub is driven by call
+count (EX-6). `@date@`/`@sleep@`/`@flock@` substitutions in `default.nix`
+and `setup()`. Timeout cases cost 5 s each in real time: accept. Opus
+reviews "never kills without proof" before commit. After C4, the seat runs
+the F-1 raiser re-check.
+
+**PHASE-05.** Authoring and flake checks need nothing from the user. Test
+seams (EX-3): fake hcom argument, injectable cgroup path, zmx stub, real
+zmx-new from the zmux input (the agents flake pins zmux from GitHub, so
+checks see the *pushed* zmux; until the user ships, override with
+`--override-input zmux path:/home/david/dev/zmux` for local checks only,
+never in a committed lock). VH-1/VH-2 wait for the user gate.
+
+**PHASE-06.** Scratch variant behind an impure env flag; shorthands
+untouched (EX-2: compare drvPaths). Dispatcher for the entry (jail.nix's
+entry is static). Gates EX-3 and EX-4 are checkable by an agent from the
+generated launcher script and a run of the scratch variant with no
+credentials; EX-5 (host-action boundary) is an Opus reading of hcom's
+source/behaviour; EX-6 (Claude replies + state in a real jail) needs real
+credentials → user gate. If EX-4 fails (jail.nix cannot do runtime
+`--unshare-pid`): interrupt, /consult (IDE-007's route).
+
+**PHASE-07.** Needs the user's nix-config push and dev-envs re-lock, or
+live checks built with `--override-input agents path:/home/david/flakes/agents`.
+pox is cuttable: if it drags, cut, record, backlog.
+
+**PHASE-08.** Records sweep (VA) by Opus or the sub-orchestrator; the
+operator host check (VH-1) is the user's.
+
+## Probe and live-check rules (user)
+
+Cheap models only (Codex gpt-6-luna, Claude Haiku, Pi deepseek-flash via the
+gateway). Don't debug a probe; hand anything not straightforward to the
+user. Recipes: mem.pattern.zmux.probing-hcom, EVD-016..EVD-020. Clean up
+scratch zmx sessions. Never copy live credentials into a probe home.
+
+## Envelope (on top of /super-orchestrator's defaults)
+
+- **Interrupt**: any `git push`, `just ship`, `home-switch`, flake lock
+  committed with a path/override input, `uv tool uninstall`, live harness
+  runs with real credentials; editing DEC/ADR substance; touching the
+  user's pending files (zmux: IDE-005, IDE-006, README's pending edit;
+  home repo: `.config/orrery/*`, `.pi/agent/settings.json`).
+- **Decide, log, continue**: VT keyword/test_file fixes; splitting a phase
+  (append ids); test helpers; `GIT_GUARD=off` in fixtures; the stale
+  design.md wording already listed in notes (fix only at reconcile).
+- **README conflict**: zmux `README.md` has the user's uncommitted edit, and
+  PHASE-09/01/02/03 each owe README changes. Resolved at preflight (see
+  notes.md § Implementation run); otherwise defer README edits to PHASE-08.
+
+## Gates
+
+| Repo | Phase-level (sub-orchestrator, host) | Full (before leg handback) |
+|---|---|---|
+| zmux | `just lint && just test` | `+ nix flake check` |
+| nix-config | `nix build path:/home/david/flakes/agents#checks.x86_64-linux.<check>` for the checks the phase touches | `cd ~/flakes && just gate` |
+
+pi workers in zmux can run `just lint` and `just test` (once the SHELL
+fixture fix lands; see notes). pi workers in `~/flakes` cannot run nix;
+they write, the sub-orchestrator checks.
+
+## Commits
+
+- zmux: `git commit <paths>`, one or more per phase, message `SL-001
+  PHASE-NN: …`.
+- home repo (`~`, git dir `~/.cfg`, holds `~/flakes`, `~/.config/zsh`,
+  `~/nushell`): local commits only, paths only; same message form. Never
+  push.
+
+## Hand-back expectations (each charter)
+
+Commits (sha + subject); phase statuses; open VH ids and what the user must
+do for each; every Sonnet/Opus spawn with its reason; pi cost; autonomy-log
+lines added; anything parked.
