@@ -14,3 +14,7 @@ wraps host claude and codex (after the home-switch), a jailed agent can type com
 unjailed host agent. This holds whether or not the jail uses hcom (DEC-021). It may already
 exist with the uv-installed hcom (unverified). The user decides at the home-switch: accept it
 for now or hold the switch. Mitigation: IMP-013; CHR-004. Source: `.doctrine/slice/001/trust-review-phase-06.md` § B1.
+
+## Ruling (2026-12-14)
+
+User, in the SL-001 seat session: "accept the risk". Accepted for now; mitigation stays tracked in IMP-013 and CHR-004.
