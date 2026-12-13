@@ -67,6 +67,13 @@ probe:
   `--unshare-pid`, the host-action boundary in `HCOM_DIR`. These are
   implementation-time live checks, not review questions.
 
+### C2 pi passes (PHASE-09, PHASE-01)
+- P09 implement (deepseek-flash, $0.016): wrapper + 5 cases, red→green; clean.
+- P01 implement, test writer ($0.036): 17 cases; HOME-repo case built the repo at $HOME/home, not $HOME (would never go green) — fixed by orchestrator. Mutation check found no case folding the *other* admin names; orchestrator added one.
+- P01 implement, code + README ($0.044): green first pass; README diagram misaligned, principle/table lines stale — orchestrator fixed.
+- P01 judgement review ($0.065): 7 findings; F1 (unsanitised labels break real zmx) confirmed and fixed, F3/F5/F7 fixed, F4/F6 accepted (Autonomy log).
+- P01 implement, review fixes ($0.028): green first pass.
+
 ## Harvest
 <!-- single-copy: updated in place each harvest; ids only, never restated content -->
 fresh-as-of: 2026-12-13 · plan authored and reviewed; phases materialised · f633cba

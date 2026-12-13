@@ -85,6 +85,18 @@ in the fixture's empty HOME; `nix flake check` lacking git (EX-4 adds it).
 operations, turn it off in that fixture's env (`GIT_GUARD=off`) since a
 fixture repo is not the user's repo; record it.
 
+*C2 outcome (2026-12-13): PHASE-09 abb96b6, PHASE-01 83515f7, both
+completed.* Learned for later zmux phases: `GIT_GUARD=off` was not needed (the
+guard passes fixture init/commit/worktree once HOME and config are isolated);
+tests/run-tests.sh now has `fixture_git`/`fixture_repo`/`fixture_worktree`,
+`assert_identity`, and launcher runs set `GIT_CEILING_DIRECTORIES=$work`.
+zmx-new name parts are sanitised with the wrapper's label rule (design says
+fold only: reconcile). `doctrine slice verify-vt` reports UNATTRIBUTABLE until
+`doctrine slice record-delta 001 PHASE-NN --commit <sha>` runs. A cheap
+mutation pass on the launcher (sed a guard out, run the suite) found one
+missing case; worth repeating for PHASE-02/03. Real zmx refuses label values
+outside `[a-zA-Z0-9_.-]`.
+
 **PHASE-02.** Small. Watch the in-session split: no argv inside a session is
 still an error.
 
