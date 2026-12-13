@@ -14,3 +14,7 @@ Fix options (user's call; trust boundary): add the runtime dir to Codex `writabl
 (every sandboxed Codex then reaches every socket there: zmx, gpg, dbus); give zmx/zmx-new a
 dedicated `ZMX_DIR` and allow only that; or approve per call. Until then, open peers from a
 Claude agent.
+
+**User ruling (2026-12-13):** accepted for now; open peers from Claude agents. Follow-up fix:
+move `ZMX_DIR` to a dedicated `/run/user/<uid>/zmux/` (zmx sockets and the `zmx-new` lock),
+so Codex `writable_roots` can allow just that directory, not the whole runtime dir.
