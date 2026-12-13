@@ -89,7 +89,6 @@ fresh-as-of: 2026-12-13 · plan authored and reviewed; phases materialised · f6
 
 ### Open
 - RV-002 F-1 (route probe): criterion transcribed as PHASE-03 EX-1; raiser verification pending (fresh Codex thread)
-- ZMX_NEW_RUNNER leaks into the session environment: whether zmx-new unsets it is undecided (plan.md Notes)
 - Jail phase gates (design § Jails): --unshare-user in real launcher, runtime --unshare-pid, host-action boundary in HCOM_DIR (also pox), Claude replies + state in a real jail
 - Operator host check (design § Verification, IDE-005 procedure)
 - Revisions owed at implementation: ADR-003 note, DEC-002/VOCABULARY scoped revision, README (design § Governance impact)

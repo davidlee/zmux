@@ -72,10 +72,13 @@ PHASE-03 --detach/--close ──┴─ [user: just ship + home switch] ─┤
   from design § Code impact); the enrolled jail runs hcom through an entry
   dispatcher, because jail.nix's entry is static and runtime args land before
   `--` (design § Nix jailed-agents says what runs, not how).
-- **Open question for the user:** `ZMX_NEW_RUNNER` is exported into the whole
-  session (the zsh functions set it on `zmx-new`'s environment). `--detach`
-  ignores it (PHASE-03), so hcom's preset is safe; whether `zmx-new` should
-  also unset it for what it runs is not decided by the design.
+- **`ZMX_NEW_RUNNER` stays in the session environment (accepted, user,
+  2026-12-13).** The zsh functions set it on `zmx-new`'s environment, so the
+  session inherits it. No path observes it today: agents' tool shells have no
+  terminal, so `zmx-new` runs them directly; `--detach` ignores it (PHASE-03);
+  bwrap clears the jail environment; an `hcom-run` session has no human shell.
+  It would apply twice only if a process with a terminal inside such a session
+  ran `zmx-new` interactively. No code is added for it.
 
 - **Premise check (plan time, 2026-12-13).** Every zmux path and today-claim
   in the design resolved against the tree. nix-config: `makeJailedAgent`
