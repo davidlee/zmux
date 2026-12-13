@@ -47,7 +47,8 @@ left to the harnesses themselves; todo, maybe, extra notifications for `blocked`
 
 ### the tiling
 
-[umbriel](https://github.com/noctalia-dev/umbriel) is a much nicer window manager than tmux.
+Orrery on River arranges the terminal windows. zmx keeps the sessions alive
+when their terminal windows go away.
 
 ### emacs
 
