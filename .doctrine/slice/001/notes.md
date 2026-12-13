@@ -93,3 +93,36 @@ fresh-as-of: 2026-12-13 · plan authored and reviewed; phases materialised · f6
 - Jail phase gates (design § Jails): --unshare-user in real launcher, runtime --unshare-pid, host-action boundary in HCOM_DIR (also pox), Claude replies + state in a real jail
 - Operator host check (design § Verification, IDE-005 procedure)
 - Revisions owed at implementation: ADR-003 note, DEC-002/VOCABULARY scoped revision, README (design § Governance impact)
+
+## Implementation run
+
+Preflight, 2026-12-13 (seat that sketched orchestration.md). Charters point here.
+
+**User rulings**
+- Driver: /super-orchestrator + /pi-orchestrate; orchestration.md is the working sketch.
+- Leg A stops after PHASE-06's agent-checkable gates (EX-3, EX-4, EX-5); then the user gate (ship, home-switch, `uv tool uninstall hcom`, live VH checks, nix-config push, dev-envs re-lock).
+- Codex unavailable (budget); Opus replaces it for review and critique.
+- `ZMX_NEW_RUNNER` stays in the session environment (plan.md Notes).
+- The user's README edit was committed (5642580); phases may edit README.md.
+- Probe rules: cheap models (Codex gpt-6-luna, Claude Haiku, Pi deepseek-flash); don't debug, hand non-trivial probes to the user; clean up scratch zmx sessions; never copy live credentials into a probe home.
+
+**Host gates** (verified green at d8ab90c)
+- zmux: `just lint && just test && nix flake check` (in /home/david/dev/zmux).
+- nix-config phase level: `nix build path:/home/david/flakes/agents#checks.x86_64-linux.<check> --no-link --no-write-lock-file`; full: `cd ~/flakes && just gate`.
+
+**quotient forms**
+- zmux write form: just, shellcheck, node, git (git-guarded), flock, script, coreutils, curl, network. No nix. `just lint` and `just test` green in the sandbox after d8ab90c (fixture now runs `script` via sh; SHELL is nologin in the sandbox).
+- ~/flakes write form: writable; no nix. shellcheck and util-linux (flock, script) added to ~/flakes/dev-tools (home repo 78f54220); takes effect once the user relinks forms and runs `quotient allow`.
+- Invisible to pi: ~/.config/zsh, ~/nushell/mod/pi-dev, and zmux from a ~/flakes run (and vice versa). Edit those yourself or with a Claude worker.
+
+**Other writers' paths (leave alone)**
+- zmux: `.doctrine/backlog/idea/005/backlog-005.md` (modified), `.doctrine/backlog/idea/006*` (untracked).
+- home repo: `.config/orrery/*`, `.pi/agent/settings.json`.
+
+**Environment warnings**
+- `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` unset: spawns run in the background; parents are woken by notifications.
+- `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` unset (OK).
+- Permission mode is auto: a denied call stalls only that step.
+
+## Autonomy log
+<!-- one line per envelope decision: phase · what · why · decided|deferred|escalated -->
