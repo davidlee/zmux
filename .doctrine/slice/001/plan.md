@@ -7,7 +7,7 @@ authored in the TOML. Use this for the plan's rationale and sequencing.
 
 ## Overview
 
-Eight phases across two repositories. PHASE-01..03 change zmux and are tested
+Nine phases across two repositories. PHASE-09 and PHASE-01..03 change zmux and are tested
 by its argv suite (`tests/run-tests.sh` with stubs). PHASE-04..07 change
 nix-config (`~/flakes`, `~/.config/zsh`, `~/nushell/mod/pi-dev`) and are tested
 by flake checks plus live checks. PHASE-08 runs the operator host check and
@@ -15,30 +15,36 @@ closes the records.
 
 ```
 zmux                                  nix-config
-PHASE-01 identity + labels ─┐         PHASE-04 hcom package (parallel-safe)
+PHASE-09 caller labels win ─┐        PHASE-04 hcom package (parallel-safe)
+PHASE-01 identity + naming  │                     │
 PHASE-02 runner seam        │                     │
-PHASE-03 --detach/--close ──┴── zmux input bump ──┤
+PHASE-03 --detach/--close ──┴─ [user: just ship + home switch] ─┤
                                       PHASE-05 hcom-env, hcom-run, zsh launchers
                                       PHASE-06 jail option (scratch) + jail gates
+                       [user: push nix-config + re-lock dev-envs]
                                       PHASE-07 shorthands + pox (pox cuttable)
                      PHASE-08 operator host check + records
 ```
 
 ## Sequencing & Rationale
 
-- **Identity first.** `--detach` names sessions with the same allocator, and
-  `hcom-env` calls `zmx-new --identity`. Doing PHASE-01 first means the later
-  zmux phases build on the final naming rule, and the DEC-002/VOCABULARY
-  revision lands with the wrapper contract change that forces it.
+- **Wrapper contract, then identity.** PHASE-09 (ids are immutable, so the
+  split-off phase got a new id and runs first) changes the wrapper so
+  caller-given `project`/`id` win, and lands the DEC-002/VOCABULARY revision
+  that change forces. PHASE-01 then derives the identity and passes those
+  labels. `--detach` names sessions with the same allocator, and `hcom-env`
+  calls `zmx-new --identity`, so the later phases build on the final rule.
 - **Runner before detach.** The runner seam is the smaller change to the
   classification in `zmx-new.sh` and is what the host launchers need. `--detach`
   is the riskiest zmux change (locking, polling, the nonce proof) and gets a
   phase of its own, which also carries the RV-002 F-1 criterion verbatim
   (PHASE-03 EX-1) and the stub extension it needs.
-- **The zmux→nix-config seam.** nix-config gets `zmx-new` through its `zmux`
-  flake input. PHASE-05's entrance criterion requires zmux PHASE-01..03
-  committed and that input bumped. PHASE-04 (hcom package) has no zmux
-  dependency and may run earlier or alongside.
+- **The zmux→nix-config seam is user-gated.** nix-config pins zmux from
+  GitHub (`agents/flake.nix`), and `just ship` pushes zmux and bumps that
+  lock. Likewise dev-envs pins agents from GitHub. Pushes are the user's, so
+  the live checks of PHASE-05 and PHASE-07 wait on a ship/push and home
+  switch; authoring and flake checks do not. PHASE-04 (hcom package) has no
+  zmux dependency and may run earlier or alongside.
 - **Packaging is its own phase** because it has its own fallback: if the
   source build needs a debugging loop, the user takes it over (design §
   Packaging). Isolating it keeps that from blocking the shell tools'
@@ -52,6 +58,24 @@ PHASE-03 --detach/--close ──┴── zmux input bump ──┤
   detached peer, so every path must exist.
 
 ## Notes
+
+- **Plan review (Opus, 2026-12-13).** 16 findings, all accepted: PHASE-01
+  split (PHASE-09); git/flock/date/sleep build and test plumbing; `--detach`
+  never applies the runner; label token form; user-gated ship/push steps;
+  overlay wiring; jail entry dispatcher; test seams for `hcom-env`/`hcom-run`;
+  `zmx list` format; sharper VT keywords; peer scope check; alias-check
+  semantics; `$HOME` with a real git repository.
+- **Design gaps filled at plan time** (mechanisms inside the design's stated
+  shape, not new decisions): `date` and `sleep` are substituted like `flock`,
+  since `zmx-new` is builtins-only (design § Launch flow); host packages reach
+  `pkgs` through the agents overlay (`~/flakes/overlays/agents.nix`, missing
+  from design § Code impact); the enrolled jail runs hcom through an entry
+  dispatcher, because jail.nix's entry is static and runtime args land before
+  `--` (design § Nix jailed-agents says what runs, not how).
+- **Open question for the user:** `ZMX_NEW_RUNNER` is exported into the whole
+  session (the zsh functions set it on `zmx-new`'s environment). `--detach`
+  ignores it (PHASE-03), so hcom's preset is safe; whether `zmx-new` should
+  also unset it for what it runs is not decided by the design.
 
 - **Premise check (plan time, 2026-12-13).** Every zmux path and today-claim
   in the design resolved against the tree. nix-config: `makeJailedAgent`
@@ -70,8 +94,9 @@ PHASE-03 --detach/--close ──┴── zmux input bump ──┤
   layouts, incl. relative `gitdir`) rather than a git stub: the rule depends
   on git's own answers.
 - **zmx stub.** It prints names only today. PHASE-03 extends `list` to the real
-  line format with `pid`, `created` and `cmd`, scriptable per case so a test
-  can make NAME appear with a foreign cmd, or a same-cmd new instance.
+  line format (tab-separated, `pid`, `created`, `cmd`), scripted by call
+  count so a test can make NAME appear with a foreign cmd, or a same-cmd new
+  instance, without sleeping. Timeout cases cost the design's 5 s each.
 - **VT gate across repositories.** `verify-vt` attributes changes through this
   repository's git, so VT rows naming nix-config files (absolute paths) will
   report UNATTRIBUTABLE even when done; their keywords still gate presence.

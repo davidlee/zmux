@@ -23,31 +23,53 @@ dependencies = []
 
 # ---------------------------------------------------------------- zmux
 [[phase]]
+id        = "PHASE-09"
+name      = "Caller-given labels win in the wrapper"
+objective = """
+The wrapper's attach_labels lets caller-given project and id win over those derived \
+from the name (design § Mailbox identity, Names and labels; Governance impact). \
+VOCABULARY.md and DEC-002 get their scoped revision. Split out of PHASE-01 at plan \
+review: it is the contract change that forces the records, and PHASE-01 relies on it."""
+entrance_criteria = [
+  { id = "EN-1", text = "design.md locked (run rev 77); `just test`, `just lint` and `nix flake check` green at phase start" },
+]
+exit_criteria = [
+  { id = "EX-1", text = "attach_labels: when the caller gives project or id, the derived key is dropped (no duplicate keys in the --labels token); derived project and id are added only for keys the caller did not give; other caller labels pass through unchanged" },
+  { id = "EX-2", text = "Existing cases keep their behaviour; expected argv is updated only where the token form changes (e.g. attach_keeps_a_callers_labels_and_adds_its_own)" },
+  { id = "EX-3", text = "VOCABULARY.md and DEC-002 revised as scoped in design § Governance impact: the one-dot <prefix>.<id> form stays the rule for every caller; project is derived from the prefix only when the caller passes none" },
+  { id = "EX-4", text = "`just test`, `just lint` and `nix flake check` clean" },
+]
+verification = [
+  { id = "VT-1", expects = "caller-given project/id win; derived keys fill only the gaps", test_file = "tests/run-tests.sh", keywords = ["caller_given_labels_win"], waived = false },
+  { id = "VA-1", text = "VOCABULARY.md and DEC-002 read consistently with the implemented rule; the revision is scoped" },
+]
+specs        = []
+requirements = []
+
+[[phase]]
 id        = "PHASE-01"
 name      = "Project identity and caller-given labels"
 objective = """
 zmx-new derives the project ID and identifier through git (design § Mailbox identity, \
 Names and labels), names sessions <identifier>.<nn>, passes --labels "project=… id=…" to \
-the wrapper, and prints both values with --identity. The wrapper lets caller-given \
-project and id labels win. default.nix substitutes @git@. VOCABULARY.md and DEC-002 get \
-their scoped revision (design § Governance impact)."""
+the wrapper (PHASE-09 makes them win), and prints both values with --identity. git is \
+substituted at build time (@git@) and available to the test suite and the flake check."""
 entrance_criteria = [
-  { id = "EN-1", text = "design.md locked (run rev 77); `just test` and `just lint` green on the tree at phase start" },
+  { id = "EN-1", text = "PHASE-09 complete" },
 ]
 exit_criteria = [
-  { id = "EX-1", text = "Every --identity and naming case in design § Verification (zmux) passes: plain repository; linked worktree with absolute and with relative gitdir; <project>- stripping and the fix / repo-fix collision; folded comparison (fix_v2 vs repo-fix.v2 distinct); accepted fold collision (fix.v2 and fix_v2 share repo-fix_v2, consecutive numbers); separate git dir and bare repository fall back; non-git, .jj and .project keep today's rule" },
+  { id = "EX-1", text = "Every --identity and naming case in design § Verification (zmux) passes: plain repository; linked worktree with absolute and with relative gitdir; <project>- stripping and the fix / repo-fix collision; folded comparison (fix_v2 vs repo-fix.v2 distinct); accepted fold collision (fix.v2 and fix_v2 share repo-fix_v2, consecutive numbers); separate git dir and bare repository fall back; non-git, .jj and .project keep today's rule; $HOME is never a project, including a real git repository at $HOME (the existing home case uses an empty .git, which git ignores)" },
   { id = "EX-2", text = "--identity prints exactly two lines, project=<project ID> then identifier=<identifier>, and exits 0; it runs no zmx command" },
   { id = "EX-3", text = "zmx-new passes --labels \"project=<project ID> id=<nn>\" on every session it creates; numbering counts per identifier" },
-  { id = "EX-4", text = "Wrapper attach_labels: caller-given project and id win; labels derived from the name are used only when the caller gives none; other caller labels still pass through" },
-  { id = "EX-5", text = "git is called by its substituted store path (@git@ in pkgs/zmx-new/default.nix); `nix build .#zmx-new` succeeds" },
-  { id = "EX-6", text = "VOCABULARY.md and DEC-002 revised as scoped in design § Governance impact; README naming table and 'who names sessions' updated for worktrees" },
-  { id = "EX-7", text = "All pre-existing cases green; `just test` (bash suite and node hook suite) and `just lint` clean" },
+  { id = "EX-4", text = "git plumbing: zmx-new calls git by its substituted path (@git@ in pkgs/zmx-new/default.nix); tests/run-tests.sh setup() substitutes @git@ with the git on the test PATH; git is in the flake's wrapperTests nativeBuildInputs and devToolPkgs; scratch-repository fixtures commit with an explicit identity (-c user.name/-c user.email), since HOME is the fixture's" },
+  { id = "EX-5", text = "README naming table and 'who names sessions' updated for worktrees and the identifier" },
+  { id = "EX-6", text = "Existing cases keep their behaviour; expected argv updated only where the name or label token changes; `just test` (bash and node suites), `just lint` and `nix flake check` clean" },
 ]
 verification = [
   { id = "VT-1", expects = "scratch-repository cases for identity and naming, incl. worktrees and the fold cases", test_file = "tests/run-tests.sh", keywords = ["--identity", "worktree", "fix_v2", "repo-fix", "gitdir"], waived = false },
-  { id = "VT-2", expects = "wrapper keeps caller-given project/id over derived ones", test_file = "tests/run-tests.sh", keywords = ["caller_given_labels_win"], waived = false },
-  { id = "VT-3", expects = "launcher substitutes git at build time", test_file = "pkgs/zmx-new/default.nix", keywords = ["@git@"], waived = false },
-  { id = "VA-1", text = "VOCABULARY.md, DEC-002 and README read consistently with the implemented rule; DEC-002's revision is scoped (the one-dot <prefix>.<id> form stays the rule for every caller)" },
+  { id = "VT-2", expects = "launcher calls git through the build-time substitution", test_file = "pkgs/zmx-new/zmx-new.sh", keywords = ["@git@", "--git-common-dir"], waived = false },
+  { id = "VT-3", expects = "build substitutes git", test_file = "pkgs/zmx-new/default.nix", keywords = ["@git@"], waived = false },
+  { id = "VA-1", text = "README reads consistently with the implemented naming rule" },
 ]
 specs        = []
 requirements = []
@@ -86,24 +108,27 @@ zmx-new --detach CMD… creates a session without attaching, proves creation by 
 nonce cmd, and prints the instance handle NAME@PID-CREATED; zmx-new --close HANDLE kills \
 NAME only while its pid and created still match (design § Launch flow on the host, \
 --detach and The launch handle). The zmx test stub reports pid, created and cmd per \
-session. default.nix substitutes @flock@. ADR-003 gets its note."""
+session. flock, date and sleep are substituted at build time (zmx-new is otherwise \
+builtins-only, and its tests run with an empty PATH). ADR-003 gets its note."""
 entrance_criteria = [
   { id = "EN-1", text = "PHASE-01 and PHASE-02 complete" },
-  { id = "EN-2", text = "The real `zmx list` line format (name, pid, created, cmd fields and separators) is taken from EVD-019 and checked once against the installed zmx before the stub is extended" },
+  { id = "EN-2", text = "The real `zmx list` line format is confirmed against the installed zmx before the stub is extended: two-space lead, tab-separated key=value fields (name, pid, clients, created, cwd, cmd, then labels); cmd is the argv joined with spaces. `zmx ls --short` stays names-only (next_number and the wrapper use it)" },
 ]
 exit_criteria = [
   { id = "EX-1", text = "RV-002 F-1 (route probe): zmux argv tests against the zmx stub assert that --detach stops its own client and moves on when NAME carries the caller argv without this call's nonce; that --detach never returns or kills a session without the exact nonce cmd; that --close leaves NAME alone when pid or created differ, including the same-cmd case. The zmx stub reports pid, created and cmd per session" },
-  { id = "EX-2", text = "--detach: attach argv is `env ZMX_NEW_LAUNCH=<nonce> CMD…`; prints NAME@PID-CREATED and exits 0 on proven creation; prints nothing and exits 1 with one stderr line on timeout or after three attempts; on timeout kills NAME only if its cmd is exactly this call's LAUNCH; unsets ZMX_SESSION for the attach; no command is a usage error" },
-  { id = "EX-3", text = "--detach and --close serialise on an flock'd zmx-new.lock in ZMX_DIR, else ${XDG_RUNTIME_DIR:-/tmp}; flock is called by its substituted store path (@flock@)" },
+  { id = "EX-2", text = "--detach: attach argv is `env ZMX_NEW_LAUNCH=<nonce> CMD…`; prints NAME@PID-CREATED and exits 0 on proven creation; prints nothing and exits 1 with one stderr line on timeout or after three attempts; on timeout kills NAME only if its cmd is exactly this call's LAUNCH; unsets ZMX_SESSION for the attach; never applies ZMX_NEW_RUNNER (tested as hcom calls it: off a terminal, with ZMX_SESSION and ZMX_NEW_RUNNER set); parses list lines by tab and compares cmd with LAUNCH joined by spaces; no command is a usage error" },
+  { id = "EX-3", text = "--detach and --close serialise on an flock'd zmx-new.lock in ZMX_DIR, else ${XDG_RUNTIME_DIR:-/tmp}; flock, date (nonce) and sleep (poll) are called by substituted store paths (@flock@, @date@, @sleep@), substituted in default.nix and in tests/run-tests.sh setup(); flock is in wrapperTests" },
   { id = "EX-4", text = "--close: malformed handle exits 2; absent NAME exits 0 without zmx kill; matching pid and created runs `zmx kill NAME` and exits with its status; differing pid or created (other cmd, or the same cmd) leaves NAME, prints one stderr line, exits 0" },
   { id = "EX-5", text = "ADR-003 note added (runner seam, --detach, --identity; all integration-agnostic); README documents --detach, --close and --identity" },
-  { id = "EX-6", text = "`just test` and `just lint` clean; `nix build .#zmx-new` succeeds" },
+  { id = "EX-6", text = "The zmx stub models creation by call count, not time (NAME appears, with a given pid/created/cmd, on the Nth list), so race and late-creation cases need no sleep in the stub; the timeout cases take the design's 5 s in real time (accepted)" },
+  { id = "EX-7", text = "`just test`, `just lint` and `nix flake check` clean" },
 ]
 verification = [
   { id = "VT-1", expects = "--detach cases incl. same-argv-without-nonce and late-creation cleanup", test_file = "tests/run-tests.sh", keywords = ["--detach", "ZMX_NEW_LAUNCH"], waived = false },
-  { id = "VT-2", expects = "--close cases incl. same-cmd name reuse, absent NAME, malformed handle", test_file = "tests/run-tests.sh", keywords = ["--close", "created"], waived = false },
+  { id = "VT-2", expects = "--close cases incl. same-cmd name reuse, absent NAME, malformed handle", test_file = "tests/run-tests.sh", keywords = ["--close", "created="], waived = false },
   { id = "VT-3", expects = "zmx stub reports pid, created and cmd per session", test_file = "tests/stubs/zmx", keywords = ["pid=", "created=", "cmd="], waived = false },
-  { id = "VT-4", expects = "launcher substitutes flock at build time", test_file = "pkgs/zmx-new/default.nix", keywords = ["@flock@"], waived = false },
+  { id = "VT-4", expects = "build substitutes flock, date and sleep", test_file = "pkgs/zmx-new/default.nix", keywords = ["@flock@", "@date@", "@sleep@"], waived = false },
+  { id = "VT-5", expects = "launcher uses the substitutions and the nonce", test_file = "pkgs/zmx-new/zmx-new.sh", keywords = ["@flock@", "ZMX_NEW_LAUNCH", "--close"], waived = false },
   { id = "VA-1", text = "RV-002 F-1 raiser verifies EX-1 against the landed tests (fresh Codex thread)" },
 ]
 specs        = []
@@ -122,7 +147,7 @@ entrance_criteria = [
 ]
 exit_criteria = [
   { id = "EX-1", text = "`nix build ~/flakes/agents#hcom` succeeds; the result's `hcom --version` reports 0.7.31; the wrapper sets HCOM_DISABLE_UPDATE=1" },
-  { id = "EX-2", text = "~/flakes/features/terminal.nix lists hcom beside zmx-state" },
+  { id = "EX-2", text = "hcom reaches the host pkgs set through the agents overlay (~/flakes/overlays/agents.nix or agentsOverlay), and ~/flakes/features/terminal.nix lists it beside zmx-state" },
   { id = "EX-3", text = "If the source build does not go through without a debugging loop, stop and hand it to the user (fallback: the manylinux wheel's binary with autoPatchelfHook, pinned by hash; design § Packaging)" },
 ]
 verification = [
@@ -142,13 +167,14 @@ DEC-016 scope check (design § Durability); hcom-run is the host shim (design §
 The zsh claude() and codex() functions set ZMX_NEW_RUNNER=hcom-run on the TUI path; the \
 host profile gains hcom-env and hcom-run."""
 entrance_criteria = [
-  { id = "EN-1", text = "PHASE-03 committed in zmux, and the ~/flakes zmux input points at a commit that contains PHASE-01..03 (hcom-env calls zmx-new --identity; the preset calls --detach and --close)" },
+  { id = "EN-1", text = "PHASE-09, PHASE-01..03 committed in zmux. Before the live checks (VH-1, VH-2): the user has shipped zmux (`just ship`: pushes zmux, bumps the agents lock) and switched home, so the host zmx-new has --identity, --detach and --close. Authoring and the flake checks do not wait for this" },
   { id = "EN-2", text = "PHASE-04 complete (hcom-env and hcom-run name hcom by store path)" },
 ]
 exit_criteria = [
   { id = "EX-1", text = "hcom-env shell tests pass: label precedence; unlabelled and undotted sessions take the directory's values; a mismatch prints one line and keeps the label's project; no ZMX_SESSION exits 1; output lines parse with `IFS== read`; two concurrent --ensure calls leave one complete config.toml with one zmux table; config.env created empty; the scope warning wording; --enrol exports JAIL_HCOM_ENROL=1 only with `-- CMD…`" },
   { id = "EX-2", text = "hcom-run tests pass: no ZMX_SESSION, or no identity, execs TOOL ARGS unchanged with one stderr line; otherwise exports HCOM_DIR, HCOM_TAG and HCOM_TERMINAL=zmux and execs `hcom TOOL --run-here --go -- ARGS` (Codex --no-daemon passes through)" },
-  { id = "EX-3", text = "~/flakes/agents/flake.nix exposes packages.hcom-env and packages.hcom-run and runs their tests as checks; `nix flake check` on ~/flakes/agents passes" },
+  { id = "EX-3", text = "~/flakes/agents/flake.nix exposes packages.hcom-env and packages.hcom-run and runs their tests as checks; `nix flake check` on ~/flakes/agents passes. Test seams: the .nix files take hcom as an argument so the check passes a fake; the cgroup path the scope check reads is injectable, so both scope branches are tested; zmx (get) is a stub on PATH and zmx-new is the real one from the zmux input" },
+  { id = "EX-5", text = "hcom-env and hcom-run reach the host pkgs set through the agents overlay, as hcom does (PHASE-04 EX-2)" },
   { id = "EX-4", text = "~/.config/zsh/functions.zsh: claude() and codex() (TUI branch only) set ZMX_NEW_RUNNER=hcom-run per call; ~/flakes/features/terminal.nix adds hcom-env and hcom-run" },
 ]
 verification = [
@@ -156,7 +182,7 @@ verification = [
   { id = "VT-2", expects = "hcom-run behaviour cases (EX-2)", test_file = "/home/david/flakes/agents/hcom-run.test.sh", keywords = ["--run-here", "HCOM_TERMINAL", "ZMX_SESSION"], waived = false },
   { id = "VT-3", expects = "host launchers set the runner", test_file = "/home/david/.config/zsh/functions.zsh", keywords = ["ZMX_NEW_RUNNER=hcom-run"], waived = false },
   { id = "VH-1", text = "Host live check (CON-003, recorded as evidence): after a profile switch, `claude` and `codex` from the host register in the project mailbox with the intended tag; zmux state hooks still fire" },
-  { id = "VH-2", text = "Peer from inside a parent session (design § Verification, live): an agent opens a peer through the zmux preset; the peer has its own ZMX_SESSION, registers in the intended mailbox with the intended tag, and writes state to its own session; hcom's close by handle removes it" },
+  { id = "VH-2", text = "Peer from inside a parent session (design § Verification, live): an agent opens a peer through the zmux preset; the peer has its own ZMX_SESSION, registers in the intended mailbox with the intended tag, and writes state to its own session; its /proc/<pid>/cgroup is its own run-*.scope (design § Durability: detached peers get no hcom-env check); hcom's close by handle removes it" },
 ]
 specs        = []
 requirements = []
@@ -168,14 +194,19 @@ objective = """
 makeJailedAgent gains hcom ? false (design § Jails, Nix jailed-agents): hcom in the \
 closure; --unshare-pid moved from jail.nix's static line (share-ns \"pid\") to runtime \
 arguments on every non-enrolled launch; an add-runtime enrolment fragment (alias check, \
-config files present, binds, --setenv) when JAIL_HCOM_ENROL=1; harness started through \
-hcom when enrolled. It is built first as a scratch variant selected by an impure \
+config files present, binds, --setenv) when JAIL_HCOM_ENROL=1. jail.nix's entry is static \
+(after `--`; runtime args land before it), so the jail's entry becomes a small dispatcher \
+that runs `hcom <tool> --run-here --go -- …` only when a value set by the enrolment \
+fragment is present (bwrap clears the environment, so nothing ambient can set it), and \
+the plain harness otherwise. It is built first as a scratch variant selected by an impure \
 environment flag; no shorthand changes. The jail gates run in this phase."""
 entrance_criteria = [
   { id = "EN-1", text = "PHASE-05 complete (the scratch variant's runner is hcom-env --ensure --enrol)" },
 ]
 exit_criteria = [
-  { id = "EX-1", text = "Fake-bwrap cases pass: enrolled argv has no --unshare-pid, keeps --unshare-user, binds HCOM_DIR then config.toml and config.env read-only (in that order), sets HCOM_DIR and HCOM_TAG, runs `hcom <tool> --run-here --go --`; non-enrolled argv has --unshare-pid and the plain harness; an ambient HCOM_DIR without JAIL_HCOM_ENROL changes nothing; HCOM_DIR under a read-write mount falls back to not enrolled with one stderr line; JAIL_HCOM_ENROL is unset before bwrap" },
+  { id = "EX-1", text = "Fake-bwrap cases pass: enrolled argv has no --unshare-pid, keeps --unshare-user, binds HCOM_DIR then config.toml and config.env read-only (in that order), sets HCOM_DIR, HCOM_TAG and the dispatcher's marker; non-enrolled argv has --unshare-pid and no marker; an ambient HCOM_DIR without JAIL_HCOM_ENROL changes nothing; JAIL_HCOM_ENROL is unset before bwrap" },
+  { id = "EX-7", text = "Alias check: compares realpaths of HCOM_DIR against every read-write mount (the project directory and read-write workspace deps, static and runtime); the enrolment fragment runs after every fragment that adds a read-write bind; HCOM_DIR under one, directly or through a symlink, falls back to not enrolled with one stderr line" },
+  { id = "EX-8", text = "Dispatcher unit test: with the marker it execs `hcom <tool> --run-here --go -- ARGS` (Codex --no-daemon passes through); without it, the plain harness with ARGS" },
   { id = "EX-2", text = "With the flag unset, the dev-envs shorthands' derivations are unchanged" },
   { id = "EX-3", text = "Gate: the real launcher keeps --unshare-user (from jail.nix defaults) for enrolled and non-enrolled launches" },
   { id = "EX-4", text = "Gate: runtime --unshare-pid works in the real launcher. If jail.nix cannot do it, stop and /consult (design § Open risks: IDE-007's route)" },
@@ -184,7 +215,7 @@ exit_criteria = [
 ]
 verification = [
   { id = "VT-1", expects = "fake-bwrap cases for enrolled and non-enrolled argv (EX-1)", test_file = "/home/david/flakes/agents/jailed-agents-test.nix", keywords = ["JAIL_HCOM_ENROL", "--run-here", "HCOM_DIR"], waived = false },
-  { id = "VT-2", expects = "maker option present", test_file = "/home/david/flakes/agents/jailed-agents.nix", keywords = ["hcom ? false"], waived = false },
+  { id = "VT-2", expects = "maker option present", test_file = "/home/david/flakes/agents/jailed-agents.nix", keywords = ["hcom ? false", "share-ns"], waived = false },
   { id = "VA-1", text = "EX-2: shorthand drvPaths compared with the flag unset before and after the change" },
   { id = "VH-1", text = "Jail gates EX-3..EX-6 run by hand (CON-003), probe rules as for SL-001 (cheap models, scratch homes, no live credentials copied, scratch zmx sessions cleaned up); recorded as evidence" },
 ]
@@ -200,6 +231,7 @@ dev-envs builds jpi, jcl and jcx with hcom = true and ZMX_NEW_RUNNER='hcom-env -
 (design § Jails, pox). pox is the first thing to cut if scope must shrink."""
 entrance_criteria = [
   { id = "EN-1", text = "PHASE-06 gates EX-3..EX-6 passed and recorded" },
+  { id = "EN-2", text = "Before the live checks: dev-envs locks agents from GitHub, so the user pushes nix-config and re-locks dev-envs (or the live checks build with `--override-input agents path:/home/david/flakes/agents`; the phase sheet says which)" },
 ]
 exit_criteria = [
   { id = "EX-1", text = "jpi, jcl and jcx set the runner per call and use hcom-enabled jails; `jcx exec …`, print mode and --help get no runner and today's jail (with --unshare-pid); dev-envs evaluates; jailed-agents checks green" },
@@ -208,7 +240,7 @@ exit_criteria = [
 ]
 verification = [
   { id = "VT-1", expects = "shorthands wired to the runner", test_file = "/home/david/flakes/dev-envs/flake.nix", keywords = ["hcom-env --ensure --enrol --"], waived = false },
-  { id = "VT-2", expects = "pox exposure flag", test_file = "/home/david/nushell/mod/pi-dev/mod.nu", keywords = ["hcom", "--run-here"], waived = false },
+  { id = "VT-2", expects = "pox exposure flag", test_file = "/home/david/nushell/mod/pi-dev/mod.nu", keywords = ["hcom-env --ensure", "--run-here"], waived = false },
   { id = "VH-1", text = "Live: jcl, jcx and jpi in a session register in the project mailbox with the intended tag; a host agent and a jailed agent exchange a message; `jcx exec` stays non-enrolled" },
   { id = "VH-2", text = "Live: pox --with hcom joins the mailbox (unless cut)" },
 ]
@@ -223,9 +255,10 @@ objective = """
 Run the operator host check (design § Verification, Live checks; IDE-005's full \
 procedure) with a host agent, a jailed agent and a detached peer, and record it as \
 evidence. Bring the remaining records in line (design § Governance impact): README hcom \
-integration entry; DEC-014/015/016/017 amendments match the code; IDE-005 consumed."""
+integration entry; DEC-014, DEC-015, DEC-016, DEC-017 and DEC-020 match the code; \
+IDE-005 consumed."""
 entrance_criteria = [
-  { id = "EN-1", text = "PHASE-01..07 complete (PHASE-07's pox part may be cut)" },
+  { id = "EN-1", text = "PHASE-09 and PHASE-01..07 complete (PHASE-07's pox part may be cut); the host runs the shipped zmux and nix-config (home switched after the last ship)" },
 ]
 exit_criteria = [
   { id = "EX-1", text = "Operator host check passes and is recorded as evidence: a running turn continues, an idle recipient wakes, every message sent before, during and after an Orrery restart is delivered once; sessions reattach; Codex wakes with the real CODEX_HOME. If it fails, stop and /consult (DEC-013 fallback re-scopes the slice)" },
