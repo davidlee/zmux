@@ -1,0 +1,17 @@
+schema = "doctrine.observation"
+schema_version = 1
+uid = "01a26fc5-c58e-7b10-a603-203b50991eae"
+recorded_at = "2026-12-13T14:19:21.870269696Z"
+kind = "friction"
+summary = "reconcile skill routes governance findings to a REV, but REV targets only SPEC/PRD/REQ/ADR/POL/STD; DEC amendments go through knowledge edit (SL-001 reconcile, REV-001 abandoned)"
+
+[facets.execution]
+schema_version = 1
+interface = "cli"
+interface_origin = "automatic"
+product_surface = "doctrine"
+product_surface_origin = "automatic"
+command = "observation record"
+command_origin = "automatic"
+repository_context = "primary"
+repository_context_origin = "automatic"

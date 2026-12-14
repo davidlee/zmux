@@ -1,0 +1,18 @@
+schema = "doctrine.observation"
+schema_version = 1
+uid = "01a26e7c-09be-7863-aace-969daccc0924"
+recorded_at = "2026-12-13T08:19:12.446473746Z"
+kind = "friction"
+summary = "pi wall clock too short for per-mutant suite runs"
+detail = "SL-001 C4: a pi implement run re-running tests/run-tests.sh (about 25 s) per mutant hit the 900 s wall clock before answering; edits had landed. Mutation passes belong to the orchestrator. run-tests.sh also has no case filter, so each mutant pays the full suite."
+
+[facets.execution]
+schema_version = 1
+interface = "cli"
+interface_origin = "automatic"
+product_surface = "doctrine"
+product_surface_origin = "automatic"
+command = "observation record"
+command_origin = "automatic"
+repository_context = "primary"
+repository_context_origin = "automatic"

@@ -1,0 +1,36 @@
+schema = "doctrine.rfc"
+version = 1
+
+id = 1
+slug = "agent-messaging-requirements"
+title = "Agent messaging requirements"
+status = "open"
+created = "2026-12-14"
+updated = "2026-12-14"
+tags = []
+
+[relationships]
+# RFCs participate in the tier-1 `related` relation (AnyNumbered — links to any entity).
+# Author with `doctrine link RFC-NNN related <target>`. `doctrine inspect RFC-NNN` renders them.
+superseded_by = []   # reverse link is derived (REV→RFC originates_from)
+
+[[relation]]
+label = "related"
+target = "ISS-006"
+
+[[relation]]
+label = "related"
+target = "IDE-008"
+
+[[relation]]
+label = "related"
+target = "QUE-001"
+
+[[relation]]
+label = "related"
+target = "DEC-013"
+
+[[relation]]
+label = "related"
+target = "ADR-001"
+

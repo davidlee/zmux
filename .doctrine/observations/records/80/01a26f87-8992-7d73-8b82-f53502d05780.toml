@@ -1,0 +1,18 @@
+schema = "doctrine.observation"
+schema_version = 1
+uid = "01a26f87-8992-7d73-8b82-f53502d05780"
+recorded_at = "2026-12-13T13:11:23.28202379Z"
+kind = "friction"
+summary = "knowledge edit decision --consequences splits on commas"
+detail = "SL-001 PHASE-08 VA-1: consequence strings contain commas, so the CLI cannot set them; edited the TOML by hand. knowledge edit also leaves 'updated' and the .md heading unchanged on a title change."
+
+[facets.execution]
+schema_version = 1
+interface = "cli"
+interface_origin = "automatic"
+product_surface = "doctrine"
+product_surface_origin = "automatic"
+command = "observation record"
+command_origin = "automatic"
+repository_context = "primary"
+repository_context_origin = "automatic"

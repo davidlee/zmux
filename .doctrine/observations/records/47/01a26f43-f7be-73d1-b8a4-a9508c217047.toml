@@ -1,0 +1,18 @@
+schema = "doctrine.observation"
+schema_version = 1
+uid = "01a26f43-f7be-73d1-b8a4-a9508c217047"
+recorded_at = "2026-12-13T11:57:35.038268943Z"
+kind = "friction"
+summary = "Post-lock design revision needs a restore-regress-reapply dance"
+detail = "SL-001 C7 (DEC-021 rescope): 'design adopt' refuses a locked run ('regress to reviewing first'), but 'design apply' (stage regress) refuses once design.md is edited ('adopt it first'). Workaround: copy the edit aside, restore committed text with git show, apply stage→reviewing, put the edit back, adopt. Also: no 'cut' phase status — a cut phase must be marked completed with a note."
+
+[facets.execution]
+schema_version = 1
+interface = "cli"
+interface_origin = "automatic"
+product_surface = "doctrine"
+product_surface_origin = "automatic"
+command = "observation record"
+command_origin = "automatic"
+repository_context = "primary"
+repository_context_origin = "automatic"
