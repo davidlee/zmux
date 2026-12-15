@@ -1,0 +1,29 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 22
+slug = "agent-messaging-lives-outside-zmux-in-postal-adr-001-stands"
+title = "Agent messaging lives outside zmux, in postal; ADR-001 stands"
+record_kind = "decision"
+status = "accepted"
+created = "2026-12-15"
+updated = "2026-12-15"
+tags = []
+
+[facet]                         # every field typed; seeded empty (captured later)
+context      = "RFC-001 chose option 3 (build our own mailbox) and named revisiting ADR-001 as a prerequisite (Next #2): ADR-001 refuses a daemon, store or socket client in zmux. The mailbox is now being built as its own repository, postal (~/dev/postal)."
+choice       = "Agent messaging lives outside zmux, in postal. ADR-001 stands unchanged. zmux supplies identity only: zmx-new --identity, session labels, and the instance handle NAME@PID-CREATED. The per-launch postal endpoint is a launcher integration in nix-config flakes/agents beside launch-relay (ADR-003, DEC-011), not zmux code."
+alternatives = ["Supersede ADR-001 and build the mailbox inside zmux."]
+rationale    = "Keeps zmux a convention over zmx (ADR-001) while giving messaging its own daemon and store. Matches how the zmx-state relay already places jail integrations with the launchers."
+consequences = ["RFC-001 Next #2 is resolved; Next #3 moves to postal.", "postal DEC-001 relies on zmux's instance handle as the launch ID; changes to zmx-new's handle format are a cross-repo contract change.", "SL-001's hcom integration is not migrated (the user does not use hcom)."]
+decided_by   = "user"
+decided_on   = "2026-12-15"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = []
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = []   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)
