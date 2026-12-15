@@ -242,14 +242,16 @@ touches it lives with the tool it belongs to, in the operator's config repos:
 | `blocked` for Codex | [`harness/codex/`](harness/codex), here, linked into `~/.codex` by hand |
 | `zmx-state` in jails | the relay in [`flakes/agents/zmx-state-relay.nix`][nix-relay]; the host's is `pkgs.zmx-state`, here |
 
-- **zp** is packaged here as `pkgs.zp`, from our fork while live updates wait to go
-  upstream (IMP-018). Under the overlay
+- **zp** is packaged here as `pkgs.zp`, from our fork while live updates and Ctrl-O wait
+  to go upstream (IMP-018, IMP-019). Under the overlay
   its `zmx` is the wrapper, so its sessions get a scope, and labels when their names are dotted. See
   [who names sessions](#who-names-sessions). It marks each session's `state`:
   `◐` working, `🔔` blocked, `●` done, `⊘` failed. Set `ZP_LABEL_MARKS` to change
   the marks (`key=value=mark` entries), or to empty to turn them off.
   While open, it checks for session changes every 2 seconds. Set `ZP_REFRESH` to change
   the interval, or to 0 to turn it off.
+  Ctrl-O opens a session in a new window, if `ZP_WINDOW_CMD` names a command that does
+  so. [nix-config] sets it to Ghostty's, in `.config/zsh/env.zsh`.
 - **`zx`** starts a session in an active project: pick one with fzf, and it attaches
   `<identifier>.<nn>` from that directory. `active-projects` lists zoxide's project
   directories in frecency order. Both are zsh functions, so only zsh can call them.

@@ -1,8 +1,8 @@
 # zp, the picker (DEC-011): upstream's script, from our fork while `ZP_REFRESH`
-# waits to go upstream (IMP-018). Return to an upstream tag once it ships. Its
-# `zmx` is whatever this package set calls zmx, which under the overlay is the
-# wrapper, so sessions created from zp get labels and a scope. jj stays optional,
-# found on the caller's PATH if it is there.
+# and `ZP_WINDOW_CMD` wait to go upstream (IMP-018, IMP-019). Return to an
+# upstream tag once they ship. Its `zmx` is whatever this package set calls zmx,
+# which under the overlay is the wrapper, so sessions created from zp get labels
+# and a scope. jj stays optional, found on the caller's PATH if it is there.
 {
   lib,
   stdenvNoCC,
@@ -30,12 +30,12 @@ in
     pname = "zmx-picker";
     version = "0.6.0-unstable-2026-12-15";
 
-    # Branch `refresh`: upstream main plus one commit.
+    # Branch `window`: upstream main plus two commits.
     src = fetchFromGitHub {
       owner = "davidlee";
       repo = "zmx-picker";
-      rev = "465b76681c981ca3c37a4a363b88a007621945a9";
-      hash = "sha256-1zvN4lRtlMORkpeBhZlQHNBb+g59UB4shhFwJEt4UI4=";
+      rev = "bac36afb8c1dce7d71a3be21f1296c14fea614d1";
+      hash = "sha256-w7KnTcMbWy7YDzzG6uKSKt96m2OiWPBNfJ9uMFLjUEA=";
     };
 
     nativeBuildInputs = [makeWrapper];

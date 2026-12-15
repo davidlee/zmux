@@ -6,8 +6,8 @@
   they ship. [edit 2026-11-10: the `$out` fix is on upstream main, unreleased; only the
   label marks wait, in EarthmanMuons/zmx-picker#17.] [edit 2026-12-09: both shipped in
   upstream v0.6.0; `pkgs/zp` pins that tag again, unforked.]
-  [edit 2026-12-15: pinned to the fork by commit again, while live updates wait to go
-  upstream (IMP-018).]
+  [edit 2026-12-15: pinned to the fork by commit again, while live updates (IMP-018)
+  and Ctrl-O for a new window (IMP-019) wait to go upstream.]
 - pi-zmx is a pi package pinned in pi's host and jail `settings.json`.
   Both homes pin a fork, by commit, because upstream reports a timed-out `zmx_run` as a
   success. The fork fixes that bug; the convention needs no fork, since pi-zmx calls whichever

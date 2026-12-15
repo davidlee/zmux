@@ -16,6 +16,8 @@
   `◐` working, `🔔` blocked, `●` done, `⊘` failed. `ZP_LABEL_MARKS` overrides the marks; empty turns them off.
 - `pkgs.zp` follows session changes while it is open, checking every 2 seconds, from our
   fork until it is upstream (IMP-018). `ZP_REFRESH` sets the interval; 0 turns it off.
+- `pkgs.zp` opens sessions in new terminal windows with Ctrl-O, where `ZP_WINDOW_CMD` names
+  a command for it, such as `ghostty +new-window -e` (IMP-019).
 
 ## 0.1.4 - 2026-11-07
 
