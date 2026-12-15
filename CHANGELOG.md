@@ -9,11 +9,13 @@
 
 ### Changed
 
-- `pkgs.zp`: zmx-picker 0.6.0, from upstream. It lists sessions zmx cannot reach as
+- `pkgs.zp`: zmx-picker 0.6.0. It lists sessions zmx cannot reach as
   stale, with the reason, and Ctrl-X stops their daemon. It now carries `lsof` and
   `procps` for that.
 - `pkgs.zp` marks each session's `state` ahead of its name, with the icons zsh and Emacs use:
   `◐` working, `🔔` blocked, `●` done, `⊘` failed. `ZP_LABEL_MARKS` overrides the marks; empty turns them off.
+- `pkgs.zp` follows session changes while it is open, checking every 2 seconds, from our
+  fork until it is upstream (IMP-018). `ZP_REFRESH` sets the interval; 0 turns it off.
 
 ## 0.1.4 - 2026-11-07
 
