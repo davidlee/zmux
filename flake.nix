@@ -180,16 +180,21 @@
 
         # `nix flake check` builds the package and runs the wrapper's tests on
         # every declared system.
-        checks = {
-          inherit (pkgs) zmx;
-          wrapper-tests = wrapperTests;
-          harness-tests = harnessTests;
-          wrapper-lint = wrapperLint;
-          wrapper-parity = wrapperParity;
-          zp-uses-wrapper = zpUsesWrapper;
-          zmx-new-uses-wrapper = zmxNewUsesWrapper;
-          dev-tools-ship-wrapper = devToolsShipWrapper;
-        };
+        checks =
+          {
+            inherit (pkgs) zmx;
+            wrapper-tests = wrapperTests;
+            wrapper-lint = wrapperLint;
+            wrapper-parity = wrapperParity;
+            zp-uses-wrapper = zpUsesWrapper;
+            zmx-new-uses-wrapper = zmxNewUsesWrapper;
+            dev-tools-ship-wrapper = devToolsShipWrapper;
+          }
+          # The hooks and their tests assume Linux: /proc, util-linux's `script`, and
+          # a $HOME that is its own real path (CHR-001).
+          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            harness-tests = harnessTests;
+          };
 
         devshells.default.packages = devToolPkgs;
       };
