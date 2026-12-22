@@ -6,6 +6,8 @@
 
 - `zmx-new` with no command refuses inside a session, on stderr with status 1. It used
   to attempt a nested attach, which fails and leaves you in the outer session (ISS-004).
+- The Codex state hook works on macOS, where it did nothing: it finds Codex's terminal
+  with `lsof`, as there is no `/proc` (CHR-001).
 
 ### Changed
 

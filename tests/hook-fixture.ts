@@ -1,7 +1,7 @@
 // A scratch HOME for testing a harness's state hook: the script installed as its
 // fragment expects, the real `zmx-state`, and a fake `zmx` that records its argv.
 // Nothing here runs a harness or zmx.
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -13,7 +13,9 @@ export const registered = (fragment: string) => JSON.parse(readFileSync(fragment
 
 // `zmx-state` on PATH in front of a fake `zmx`.
 export function scratchZmx() {
-  const home = mkdtempSync(join(tmpdir(), "zmx-state-"));
+  // Resolved, as a real HOME is: macOS puts tmpdir() behind a symlink, and a hook's
+  // $PWD never matches an unresolved one.
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "zmx-state-")));
   const bin = join(home, "bin");
   const stateCommand = join(bin, "zmx-state");
   mkdirSync(bin);

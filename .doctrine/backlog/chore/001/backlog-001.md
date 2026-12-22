@@ -64,3 +64,41 @@ kills a held client, and a case's clients may outlive it (CON-004).
 
 To check: on Linux the suite must still report `0 skipped`. A fake BSD-style `script`
 first on PATH reproduces the Mac's 108/22 split on Linux.
+
+## 2026-12-22, later: degraded attach checked, stopgaps removed
+
+### Degraded attach, on Draupnir with real zmx 1.0.2
+
+Method: the flake's `pkgs.zmx` in a scratch `ZMX_DIR`, with `ZMX_SESSION` unset, no
+`systemd-run` on PATH, and `expect` as the terminal.
+
+| Step | Observed |
+|---|---|
+| `attach probe.1 /bin/sh` | the shell answers, with `ZMX_SESSION=probe.1` |
+| client killed, then `attach probe.1` | the same shell: a variable set before is still there |
+| `get probe.1` | `id=1 project=probe` |
+| `run probe.2 echo hi`, then `run probe.2 false` | status 0, `state=done`; status 1, `state=failed` |
+| `kill` both | the list is empty, and no process is left |
+
+### Stopgaps removed
+
+- Codex hook: `harness/codex/zmx-state.sh` finds its parent's stdout with `lsof` where there
+  is no `/proc`. Linux still uses `/proc`.
+- Tests: `tests/on-a-tty.exp` replaces `script` in both suites; `is_running` uses `ps`; the
+  scratch `HOME` is resolved. `harness-tests` is a check on every system again, and the skip
+  machinery is gone. `dev-tools` gains `expect` and `ps`.
+- The suites need the dev shell on a Mac: macOS has no `flock`, and its own `expect`
+  (Tcl 8.5) garbles 4-byte characters such as the title's bell.
+
+Result on aarch64-darwin: `nix flake check` passes; `run-tests.sh` 130 passed, 0 failed; hook
+tests 56 passed, 0 failed; lint clean.
+
+### Not checked
+
+- The suites on Linux since this change. A check of each Linux system evaluates; none was built.
+- The Codex hook under a real Codex on macOS. Its tests use a stand-in for Codex.
+
+### Also seen
+
+zmx writes to a regular file from offset 0: in `(echo A...; zmx ls) > f`, `zmx ls` overwrites the
+echoed text. Capture zmx through a pipe.

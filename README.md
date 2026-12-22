@@ -162,8 +162,9 @@ with `ZMX_RAW=1`, can still be reached, and stays unlabelled.
 v0.1.4: the wrapper, its argv tests, the overlay, the zp and zmx-new packages, the harness
 state plugins and `zmx-state`. See the [changelog](CHANGELOG.md). On an x86_64-linux host, sessions
 from zp, Emacs and pi have survived an `emacs.service` restart and a WM restart, and
-reattached. On aarch64-darwin the packages build and `nix flake check` passes, with the
-Linux-only tests skipped (CHR-001). Not yet checked: aarch64-linux.
+reattached. On aarch64-darwin the packages build, `nix flake check` passes, and the wrapper
+falls back to bare zmx: sessions attach, reattach and get labels, with no scope (CHR-001).
+Not yet checked: aarch64-linux, and the Codex hook under a real Codex on macOS.
 
 ## install
 

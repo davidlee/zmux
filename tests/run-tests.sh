@@ -87,8 +87,8 @@ setup() {
 zmx_on_path() { PATH=$work/bin "$work/bin/zmx" "$@"; }
 zmx_bare() { PATH=$work/bare "$work/bin/zmx" "$@"; }
 
-# The launcher, from a directory, with and without a terminal. `script` gives it a
-# pty and is resolved before PATH narrows; -e carries the launcher's status out.
+# The launcher, from a directory, with and without a terminal. on-a-tty.exp gives
+# it a pty, and carries the launcher's status out.
 # GIT_CEILING_DIRECTORIES=$work keeps the launcher's own git discovery inside
 # the fixture, so a repository enclosing $tmp can never leak in.
 launcher_argv() {
@@ -97,18 +97,7 @@ launcher_argv() {
   shift
   printf ' %q' "$work/bin/zmx-new" "$@"
 }
-# `script` runs its command through $SHELL, which may be a login-refusing shell
-# (nologin in a sandbox); the fixture's world needs only sh.
-#
-# Only util-linux's `script` takes these flags. Without it (macOS's BSD `script`,
-# and nixpkgs' darwin util-linux ships none) a case on a terminal is skipped, not
-# failed: a stopgap to keep aarch64-darwin green until the cases are ported (CHR-001).
-skip=77
-if script -V 2>&1 | grep -q util-linux; then tty_script=1; else tty_script=''; fi
-on_a_tty() {
-  [ -n "$tty_script" ] || exit "$skip"
-  SHELL=$(command -v sh) script -qefc "$1" /dev/null > /dev/null
-}
+on_a_tty() { expect -f "$here/on-a-tty.exp" sh -c "$1" > /dev/null; }
 new_on_a_tty() { on_a_tty "$(launcher_argv "$@")"; }
 # A call off a terminal is bounded, so a launcher that waits forever fails a case
 # (status 124) rather than hanging the suite.
@@ -1120,9 +1109,9 @@ hold_clients() {
 client_pids() { cat "$work/hold.pids" 2> /dev/null || true; }
 
 is_running() {
-  local state
-  state=$(sed -n 's/^State:[[:space:]]*\(.\).*/\1/p' "/proc/$1/status" 2> /dev/null)
-  [ -n "$state" ] && [ "$state" != Z ]
+  case $(ps -o stat= -p "$1") in
+    '' | Z*) return 1 ;;
+  esac
 }
 
 # Nothing a case started outlives it (CON-004): stops the clients still held.
@@ -1740,9 +1729,6 @@ run_case() {
   if [ "$status" -eq 0 ]; then
     printf 'ok   %s\n' "$name"
     passed=$((passed + 1))
-  elif [ "$status" -eq "$skip" ]; then
-    printf 'skip %s (no util-linux script)\n' "$name"
-    skipped=$((skipped + 1))
   else
     printf 'FAIL %s\n' "$name"
     sed 's/^/  /' "$tmp/log"
@@ -1752,7 +1738,6 @@ run_case() {
 
 passed=0
 failed=0
-skipped=0
 
 run_case attach-names-and-labels attach_names_and_labels_at_creation
 run_case attach-undotted attach_leaves_an_undotted_name_alone
@@ -1885,5 +1870,5 @@ run_case alias-attach the_alias_attaches_with_labels
 run_case alias-run the_alias_dispatches_with_state
 run_case pass-through every_other_verb_passes_through_byte_for_byte
 
-printf '\n%s passed, %s failed, %s skipped\n' "$passed" "$failed" "$skipped"
+printf '\n%s passed, %s failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

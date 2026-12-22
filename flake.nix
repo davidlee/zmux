@@ -56,8 +56,12 @@
           findutils
           diffutils
           gnused
-          # Gives the launcher's tests a terminal.
+          # The launcher's tests take a flock.
           util-linux
+          # Gives the launcher's and the Codex hook's tests a terminal.
+          expect
+          # Tells the launcher's tests which clients still run.
+          unixtools.ps
           # Gives the launcher's tests repositories and worktrees to name.
           git
           # The harness hooks' tests run on node's own runner.
@@ -98,6 +102,8 @@
               # The launcher's tests, which also take a flock: the lock that
               # serialises --detach and --close.
               util-linux
+              expect
+              unixtools.ps
               # The launcher's worktree cases build fixture repositories.
               git
             ];
@@ -108,7 +114,7 @@
 
         harnessTests =
           pkgs.runCommand "zmx-harness-tests" {
-            nativeBuildInputs = [pkgs.nodejs pkgs.util-linux];
+            nativeBuildInputs = [pkgs.nodejs pkgs.expect] ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin pkgs.lsof;
           } ''
             cp -r ${./harness} harness
             mkdir -p tests pkgs
@@ -116,6 +122,7 @@
             cp ${./tests/zmx-state.test.ts} tests/zmx-state.test.ts
             cp ${./tests/zmx-state-command.test.ts} tests/zmx-state-command.test.ts
             cp ${./tests/hook-fixture.ts} tests/hook-fixture.ts
+            cp ${./tests/on-a-tty.exp} tests/on-a-tty.exp
             cp ${./tests/claude-state.test.ts} tests/claude-state.test.ts
             cp ${./tests/codex-state.test.ts} tests/codex-state.test.ts
             node --test tests/zmx-state.test.ts tests/zmx-state-command.test.ts tests/claude-state.test.ts tests/codex-state.test.ts > "$out"
@@ -180,21 +187,16 @@
 
         # `nix flake check` builds the package and runs the wrapper's tests on
         # every declared system.
-        checks =
-          {
-            inherit (pkgs) zmx;
-            wrapper-tests = wrapperTests;
-            wrapper-lint = wrapperLint;
-            wrapper-parity = wrapperParity;
-            zp-uses-wrapper = zpUsesWrapper;
-            zmx-new-uses-wrapper = zmxNewUsesWrapper;
-            dev-tools-ship-wrapper = devToolsShipWrapper;
-          }
-          # The hooks and their tests assume Linux: /proc, util-linux's `script`, and
-          # a $HOME that is its own real path (CHR-001).
-          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-            harness-tests = harnessTests;
-          };
+        checks = {
+          inherit (pkgs) zmx;
+          wrapper-tests = wrapperTests;
+          wrapper-lint = wrapperLint;
+          wrapper-parity = wrapperParity;
+          harness-tests = harnessTests;
+          zp-uses-wrapper = zpUsesWrapper;
+          zmx-new-uses-wrapper = zmxNewUsesWrapper;
+          dev-tools-ship-wrapper = devToolsShipWrapper;
+        };
 
         devshells.default.packages = devToolPkgs;
       };

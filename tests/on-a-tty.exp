@@ -1,0 +1,9 @@
+# expect -f on-a-tty.exp COMMAND [ARG...]
+#
+# Runs COMMAND on a terminal of its own, copies what it prints to stdout, and exits
+# with its status. `script` does the same, but its flags differ between util-linux
+# and BSD. Needs the dev shell's expect: macOS's own garbles 4-byte characters.
+set timeout -1
+spawn -noecho {*}$argv
+expect eof
+exit [lindex [wait] 3]

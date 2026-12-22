@@ -5,11 +5,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { harnessDir, registered, scratchHome } from "./hook-fixture.ts";
 
 const hooks = registered(join(harnessDir("codex"), "hooks.json"));
+
+const onATty = resolve(import.meta.dirname, "on-a-tty.exp");
 
 let scratch: ReturnType<typeof scratchHome>;
 
@@ -30,8 +32,7 @@ function fire(event: string, { input = {}, env = {}, terminal = true, cwd = scra
   const parent = join(scratch.home, "codex.cjs");
   const hookStdout = join(scratch.home, "stdout");
   writeFileSync(parent, codex);
-  const argv = `${process.execPath} ${parent}`;
-  const [file, args] = terminal ? ["script", ["-qec", argv, "/dev/null"]] : [process.execPath, [parent]];
+  const [file, args] = terminal ? ["expect", ["-f", onATty, process.execPath, parent]] : [process.execPath, [parent]];
   const result = spawnSync(file, args, {
     cwd,
     encoding: "utf8",
