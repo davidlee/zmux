@@ -9,6 +9,8 @@
 
 ### Changed
 
+- The flake declares `aarch64-linux`, so its packages, overlay and checks evaluate there.
+  Not yet built on an aarch64 host.
 - `pkgs.zp`: zmx-picker 0.6.0. It lists sessions zmx cannot reach as
   stale, with the reason, and Ctrl-X stops their daemon. It now carries `lsof` and
   `procps` for that.
