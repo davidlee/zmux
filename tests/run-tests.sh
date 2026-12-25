@@ -70,7 +70,7 @@ setup() {
     HARNESS_STUB_LOG=$work/harness-argv \
     ZMX_STUB_LIST_SEQ=$work/list-seq \
     ZMX_DIR=$work/zmx-dir
-  unset ZMX_RAW ZMX_LAUNCHER ZMX_SESSION ZMX_NEW_RUNNER ZMX_STUB_RUN_EXIT ZMX_STUB_RUN_HOLD ZMX_STUB_WAIT_EXIT ZMX_STUB_SET_FAIL SD_STUB_FAIL HARNESS_STUB_EXIT
+  unset ZMX_RAW ZMX_LAUNCHER ZMX_SESSION ZMX_NEW_RUNNER ZMX_PROJECT_FOR ZMX_STUB_RUN_EXIT ZMX_STUB_RUN_HOLD ZMX_STUB_WAIT_EXIT ZMX_STUB_SET_FAIL SD_STUB_FAIL HARNESS_STUB_EXIT
   unset ZMX_STUB_ATTACH_FROM ZMX_STUB_ATTACH_HOLD ZMX_STUB_KILL_EXIT
   unset ZMX_STUB_LABELS ZMX_STUB_LIST_FAIL ZMX_STUB_LIST_PID
   install -m 0755 "$here/stubs/zmx" "$work/bin/zmx-stub" || return 1
@@ -989,6 +989,102 @@ new_identity_ignores_a_session() {
   ZMX_SESSION=repo-docs.2 assert_identity "$(fixture_repo repo)" repo repo
 }
 
+# --- zmx-new: the project the shared registry declares (IMP-020) -----------
+
+# A program at PATH that answers as orrery-project-for does: it records its
+# argv, prints ANSWER and a newline when there is one, and exits STATUS.
+registry_at() {
+  # shellcheck disable=SC2016 # the stub's own expansions, written literally
+  printf '#!/bin/sh\nfor arg; do printf "%%s\\n" "$arg"; done > %q\n[ -z %q ] || printf "%%s\\n" %q\nexit %s\n' \
+    "$work/registry-argv" "$2" "$2" "${3:-0}" > "$1" || return 1
+  chmod 0755 "$1"
+}
+
+# The same, named by ZMX_PROJECT_FOR for the rest of the case.
+registry_saying() {
+  registry_at "$work/bin/project-for" "$@" || return 1
+  export ZMX_PROJECT_FOR=$work/bin/project-for
+}
+
+new_identity_takes_the_registrys_name() {
+  local dir
+  dir=$(fixture_repo repo)
+  registry_saying declared
+  assert_identity "$dir" declared declared
+}
+
+new_asks_the_registry_for_the_name_of_the_working_directory() {
+  local dir
+  dir=$(fixture_repo repo)
+  mkdir -p "$dir/pkgs"
+  registry_saying declared
+  assert_identity "$dir/pkgs" declared declared
+  [ "$(cat "$work/registry-argv")" = "$(printf -- '--field\nname\n%s' "$dir/pkgs")" ]
+}
+
+new_finds_the_registry_on_path() {
+  local dir
+  dir=$(fixture_repo repo)
+  registry_at "$work/bare/orrery-project-for" declared
+  assert_identity "$dir" declared declared
+}
+
+new_an_empty_registry_setting_asks_nothing() {
+  local dir
+  dir=$(fixture_repo repo)
+  registry_at "$work/bare/orrery-project-for" declared
+  ZMX_PROJECT_FOR='' assert_identity "$dir" repo repo
+  [ ! -e "$work/registry-argv" ]
+}
+
+# The registry names the project; the worktree is still git's to name.
+new_registry_project_keeps_gits_worktree_part() {
+  local repo
+  repo=$(fixture_repo repo)
+  fixture_worktree "$repo" docs > /dev/null
+  fixture_worktree "$repo" declared-fix > /dev/null
+  registry_saying declared
+  assert_identity "$work/home/docs" declared declared-docs
+  assert_identity "$work/home/declared-fix" declared declared-fix
+  new_on_a_tty "$work/home/docs" "$work/bin/harness"
+  assert_attached attach --labels 'project=declared id=1' declared-docs.1 "$work/bin/harness"
+}
+
+new_registry_names_a_directory_git_does_not() {
+  registry_saying declared
+  assert_identity "$(project_dir plain)" declared declared
+}
+
+new_falls_back_when_the_registry_has_no_project() {
+  local dir
+  dir=$(fixture_repo repo)
+  registry_saying '' 1
+  assert_identity "$dir" repo repo
+  # An answer beside a failure is no answer.
+  registry_saying declared 1
+  assert_identity "$dir" repo repo
+}
+
+new_falls_back_when_the_registry_is_missing() {
+  local dir
+  dir=$(fixture_repo repo)
+  export ZMX_PROJECT_FOR=$work/bin/no-such-program
+  assert_identity "$dir" repo repo
+  [ ! -s "$tmp/err" ]
+}
+
+# Only what a name and a label can hold as it stands is taken.
+new_falls_back_when_the_registrys_answer_is_no_name_part() {
+  local dir answer
+  dir=$(fixture_repo repo)
+  for answer in '' 'my.project' 'two words' 'a/b'; do
+    registry_saying "$answer"
+    assert_identity "$dir" repo repo
+  done
+  registry_saying "$(printf 'one\ntwo')"
+  assert_identity "$dir" repo repo
+}
+
 # --- zmx-new --detach / --close ---
 
 # hcom's argv, and the cmd `zmx list` reports for a session created with it: the
@@ -1828,6 +1924,15 @@ run_case new-identity-git-dir-empty new_falls_back_when_git_names_no_git_dir
 run_case new-worktree-session new_names_a_worktree_session
 run_case new-worktree-numbering new_numbers_a_worktree_separately
 run_case new-identity-in-session new_identity_ignores_a_session
+run_case new-registry-name new_identity_takes_the_registrys_name
+run_case new-registry-argv new_asks_the_registry_for_the_name_of_the_working_directory
+run_case new-registry-on-path new_finds_the_registry_on_path
+run_case new-registry-off new_an_empty_registry_setting_asks_nothing
+run_case new-registry-worktree new_registry_project_keeps_gits_worktree_part
+run_case new-registry-no-git new_registry_names_a_directory_git_does_not
+run_case new-registry-no-project new_falls_back_when_the_registry_has_no_project
+run_case new-registry-missing new_falls_back_when_the_registry_is_missing
+run_case new-registry-bad-answer new_falls_back_when_the_registrys_answer_is_no_name_part
 run_case detach-handle detach_prints_the_handle_of_the_session_it_created
 run_case detach-same-argv detach_stops_its_client_when_the_name_holds_the_callers_argv_without_its_nonce
 run_case detach-human-launch detach_stops_its_client_when_the_name_holds_a_human_launch

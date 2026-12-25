@@ -13,6 +13,8 @@
 # The name says where the session belongs. The project is the repository, so
 # every worktree of a repo shares one `project` label; the identifier adds the
 # worktree when there is one. git answers that, and `--identity` prints it.
+# Where the shared project registry declares the repository, the project is the
+# name declared there (IMP-020).
 #
 # `--detach` and `--close` are a dispatcher's contract, not an interactive
 # caller's: the first starts a session it can prove it created and prints a handle
@@ -20,7 +22,8 @@
 #
 # `zmx`, `git`, `flock`, `date` and `sleep` are addressed by absolute path,
 # substituted at build time. Everything else is shell builtins: the user's PATH
-# stays the user's.
+# stays the user's. The one program looked up on it is the registry's, which is
+# optional and not ours to carry.
 set -u
 
 ZMX='@zmx@'
@@ -141,7 +144,21 @@ worktree_part() {
   name_part "$3"
 }
 
-# Sets `project` and `identifier` from git, failing where git cannot name an
+# The name the shared project registry declares for $PWD; fails when it has
+# none. The registry is asked through ZMX_PROJECT_FOR, by default
+# `orrery-project-for` on PATH, which also reads a linked worktree back to its
+# repository; empty asks nothing. It is optional, so a program that is missing,
+# fails, or answers with what is not a name part as it stands, is no answer, and
+# says nothing.
+registry_project() {
+  [ -n "${ZMX_PROJECT_FOR-orrery-project-for}" ] || return 1
+  declared=$("${ZMX_PROJECT_FOR-orrery-project-for}" --field name "$PWD" 2>/dev/null) || return 1
+  [ -n "$declared" ] && [ "$(name_part "$declared")" = "$declared" ] || return 1
+  printf '%s' "$declared"
+}
+
+# Sets `project` and `identifier` from git, the project being $1 when that is
+# not empty, failing where git cannot name an
 # ordinary repository: none above $PWD, two lines that do not name a common dir
 # and a git dir, a common dir not named `.git` (a bare or separate git dir), or a
 # main dir that is $HOME, however $HOME is spelled.
@@ -160,18 +177,21 @@ EOF
   if is_home "$main_dir"; then
     return 1
   fi
-  project=$(name_part "${main_dir##*/}")
+  project=${1:-$(name_part "${main_dir##*/}")}
   identifier=$project
   [ "$git_dir" = "$common_dir" ] && return 0
   identifier="$project-$(worktree_part "$project" "$common_dir" "${git_dir##*/}")"
 }
 
-# Sets `project` and `identifier` for $PWD: from git where it can name the
-# repository, by the markers otherwise, where the two are equal.
+# Sets `project` and `identifier` for $PWD. The project is the registry's where
+# it declares one. Otherwise, and for the worktree in either case, git answers
+# where it can name the repository; the markers do where it cannot, and there
+# the two are equal.
 identity() {
-  if ! git_identity; then
+  declared=$(registry_project) || declared=
+  if ! git_identity "$declared"; then
     dir=$(project_dir)
-    project=$(name_part "${dir##*/}")
+    project=${declared:-$(name_part "${dir##*/}")}
     identifier=$project
   fi
 }

@@ -11,6 +11,10 @@
 
 ### Changed
 
+- `zmx-new` names the project as the shared project registry declares it, where
+  `orrery-project-for` is on PATH and has a project for the directory. Otherwise it
+  derives the project as before. `ZMX_PROJECT_FOR` names another program, or none when
+  empty (IMP-020).
 - The flake declares `aarch64-linux`, so its packages, overlay and checks evaluate there.
   Not yet built on an aarch64 host.
 - `pkgs.zp`: zmx-picker 0.6.0. It lists sessions zmx cannot reach as

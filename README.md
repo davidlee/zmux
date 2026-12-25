@@ -122,6 +122,14 @@ and `repo-repo-fix`. Outside git, and in a bare or separate git dir, the nearest
 directory holding `.git`, `.jj` or `.project`, or the working directory itself, names the
 project and the identifier is the project.
 
+Where the shared project registry declares the working directory, the project is the
+name declared there, in git or outside it; the worktree is still named as above.
+`zmx-new` asks `orrery-project-for --field name DIRECTORY` when that program is on PATH.
+`ZMX_PROJECT_FOR` names another program that takes the same arguments, and empty asks
+nothing. The registry is optional: a program that is missing or fails, or a name a label
+cannot hold as it stands, leaves the rules above in charge, without a message. Asking
+takes about 0.3 s of each launch. A session keeps the labels it was created with.
+
 `zmx-new --identity` prints the two values for the working directory, one per line
 (`project=zmux`, `identifier=zmux-fix`), and exits. Other tools call it rather than
 deriving them again.
@@ -149,7 +157,7 @@ with `ZMX_RAW=1`, can still be reached, and stays unlabelled.
 | ------ | ---------- | ------------ | -------- |
 | zp, a repo row | `<repo>.<n>`: dots folded to `_`, `n` one above the highest in use | wrapper | no change. Repo rows need `ZP_ROOT` or path arguments, and the intended setup has neither, so this path is normally unused |
 | zp, a typed name | the query as typed | wrapper, if dotted | no change. Type `zmux.tests`, not `tests` |
-| `zmx-new` | `<identifier>.<nn>`: the repository found through git, plus `-<worktree>` for a linked one; otherwise the nearest directory holding `.git`, `.jj` or `.project`, or the working directory itself, dots folded to `_`. `nn` counts per identifier | wrapper, given `project=<project ID> id=<nn>` | `--identity` prints both for other tools |
+| `zmx-new` | `<identifier>.<nn>`: the repository found through git, plus `-<worktree>` for a linked one; otherwise the nearest directory holding `.git`, `.jj` or `.project`, or the working directory itself, dots folded to `_`. The project is the shared registry's name where it declares one. `nn` counts per identifier | wrapper, given `project=<project ID> id=<nn>` | `--identity` prints both for other tools |
 | `zx` | as `zmx-new`, for a project picked from zoxide | wrapper | no change. This is the normal way to start a session |
 | Emacs, a new terminal | `<project>.<n>`, as zp's. Outside a project, the directory's name stands in for `project` | wrapper | no change |
 | Emacs, `my/zmx-project` | `<project>.<id>`, with an id you type | wrapper | no change |
