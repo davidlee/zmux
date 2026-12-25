@@ -143,3 +143,9 @@ Agreed by the user the same day: a window with several sessions keeps the
 last to report, until that causes a wrong visit or a wrong colour.
 
 Not deployed: `just ship`, then a rebuild.
+
+### Shipped (2026-12-26)
+
+The user shipped it. The installed `zmx-state` has `--sweep` and no call to
+`set-zmx-session-attributes`. `zmx-state --sweep`, run by hand, exited 0 and
+left each tagged window with its session's state.
