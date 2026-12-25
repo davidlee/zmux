@@ -356,9 +356,8 @@ the session's name as `zmx/session`, so that orrery can style, collect or find w
 them. zmux finds the windows: a session's clients are the `zmx attach` processes that name
 it, read from `ps`, and orrery resolves each client's pid to the window it is in
 (`process=PID`, orrery IMP-244). A client in no window is nothing to report. When no
-client's window is written, an older orrery is asked by its config's
-`set-zmx-session-attributes`, then for the one window its launcher tagged
-`zmx/session=NAME`. It happens on every harness report and around every `zmx run`.
+client's window is written, orrery is asked for the one window that already holds the tag
+`zmx/session=NAME`: one its launcher has just opened, or any under an older orrery. It happens on every harness report and around every `zmx run`.
 
 - `zmx-state --window NAME` does it alone, for a caller that has just opened a window on
   a session.

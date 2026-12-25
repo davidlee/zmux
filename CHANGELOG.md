@@ -25,8 +25,8 @@
   finds the session's clients, the `zmx attach` processes that name it, and asks orrery
   for each one's window by `process=PID` (orrery IMP-244). It writes the session's name
   too, as `zmx/session`. `zmx-state --sweep` writes every session a window shows and
-  clears a window that no longer shows its session. An older orrery is asked as before:
-  by its config's `set-zmx-session-attributes`, then for the tagged window. `pkgs.zmx-state`
+  clears a window that no longer shows its session. When no client's window is written,
+  the window that already holds the tag is asked for. `pkgs.zmx-state`
   now carries `jq` (IMP-023).
 - The flake declares `aarch64-linux`, so its packages, overlay and checks evaluate there.
   Not yet built on an aarch64 host.

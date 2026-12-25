@@ -75,10 +75,9 @@ window_attributes() {
   for pid in $(clients "$1"); do
     orrery_call set-window-attributes "process=$pid" "$attributes" >/dev/null && written=1
   done
-  # An orrery that knows no `process=PID` (before its IMP-244) has the command of the
-  # user's config, or failing that the one window its launcher tagged.
+  # No client's window was written: the window that already holds the session's tag,
+  # which orrery's launcher has just opened, or an orrery that knows no `process=PID`.
   [ -n "$written" ] ||
-    orrery_call set-zmx-session-attributes "$1" "$attributes" >/dev/null ||
     orrery_call set-window-attributes "zmx/session=$1" "$attributes" >/dev/null || :
 }
 

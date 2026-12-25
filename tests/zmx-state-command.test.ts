@@ -26,12 +26,8 @@ const said = (session: string, labels: Record<string, string> = {}) =>
 const clientWrite = (pid: number, session: string, labels?: Record<string, string>) =>
   `1 set-window-attributes process=${pid} ${said(session, labels)}`;
 
-// The same by session, for an orrery that finds no client's window: the command of
-// the user's config that IMP-023 replaces.
-const windowWrite = (session: string, labels?: Record<string, string>) =>
-  `1 set-zmx-session-attributes ${session} ${said(session, labels)}`;
-
-// And to the one window orrery's launcher tagged, for an orrery with neither.
+// The same to the window that already holds the session's tag, when no client's window
+// was written: one orrery's launcher has just opened, or an orrery with no `process=PID`.
 const taggedWindowWrite = (session: string, labels?: Record<string, string>) =>
   `1 set-window-attributes zmx/session=${session} ${said(session, labels)}`;
 
@@ -92,19 +88,19 @@ test("zmx gets none of the caller's stdin", () => {
 
 test("a report writes the session's project and state on its window", () => {
   run(["blocked"]);
-  assert.deepEqual(scratch.windowCalls(), [windowWrite("docs.1", { project: "docs", state: "blocked" })]);
+  assert.deepEqual(scratch.windowCalls(), [taggedWindowWrite("docs.1", { project: "docs", state: "blocked" })]);
 });
 
 test("a session with no project writes its state alone", () => {
   scratch.labels("role=notes");
   run(["working"], "scratch");
-  assert.deepEqual(scratch.windowCalls(), [windowWrite("scratch", { state: "working" })]);
+  assert.deepEqual(scratch.windowCalls(), [taggedWindowWrite("scratch", { state: "working" })]);
 });
 
 test("the state on the window is the one just written, whatever the labels say", () => {
   scratch.labels("id=1 project=docs state=working");
   run(["blocked"]);
-  assert.deepEqual(scratch.windowCalls(), [windowWrite("docs.1", { project: "docs", state: "blocked" })]);
+  assert.deepEqual(scratch.windowCalls(), [taggedWindowWrite("docs.1", { project: "docs", state: "blocked" })]);
 });
 
 test("nothing written on the session is nothing written on its window", () => {
@@ -128,13 +124,6 @@ for (const [what, arrange] of unusable) {
     assert.equal(stderr, "");
   });
 }
-
-test("an orrery that refuses the write by session is asked for the tagged window", () => {
-  scratch.fakeOrrery('[ "$1" != set-zmx-session-attributes ]');
-  run(["blocked"]);
-  const labels = { project: "docs", state: "blocked" };
-  assert.deepEqual(scratch.windowCalls(), [windowWrite("docs.1", labels), taggedWindowWrite("docs.1", labels)]);
-});
 
 test("orrery turned off is not called", () => {
   run(["blocked"], "docs.1", { ZMX_ORRERY: "" });
@@ -163,12 +152,12 @@ test("--window writes a named session's labels on its window, and no label", () 
   assert.equal(status, 0);
   assert.equal(stdout, "");
   assert.deepEqual(scratch.calls(), ["get docs.2"]);
-  assert.deepEqual(scratch.windowCalls(), [windowWrite("docs.2", { project: "docs", state: "blocked" })]);
+  assert.deepEqual(scratch.windowCalls(), [taggedWindowWrite("docs.2", { project: "docs", state: "blocked" })]);
 });
 
 test("--window on a session with no state writes its project alone", () => {
   run(["--window", "docs.1"], "");
-  assert.deepEqual(scratch.windowCalls(), [windowWrite("docs.1", { project: "docs" })]);
+  assert.deepEqual(scratch.windowCalls(), [taggedWindowWrite("docs.1", { project: "docs" })]);
 });
 
 test("--window on a session that can't be read writes nothing, and succeeds", () => {
@@ -182,7 +171,7 @@ test("--window on a session that can't be read writes nothing, and succeeds", ()
 test("--window on a session with neither label writes its tag alone", () => {
   scratch.labels("role=notes");
   run(["--window", "scratch"], "");
-  assert.deepEqual(scratch.windowCalls(), [windowWrite("scratch")]);
+  assert.deepEqual(scratch.windowCalls(), [taggedWindowWrite("scratch")]);
 });
 
 test("--window with no name does nothing, and succeeds", () => {
@@ -226,12 +215,12 @@ test("a client in no window is nothing to report while another's is written", ()
   assert.deepEqual(scratch.windowCalls(), [clientWrite(50, "docs.1", labels), clientWrite(102, "docs.1", labels)]);
 });
 
-test("an orrery that writes no client's window is asked by session", () => {
+test("an orrery that writes no client's window is asked for the tagged window", () => {
   scratch.processes(...terminal(100, "zmx attach docs.1"));
-  scratch.fakeOrrery('[ "$1" = set-zmx-session-attributes ]');
+  scratch.fakeOrrery('[ "$2" != process=102 ]');
   run(["blocked"]);
   const labels = { project: "docs", state: "blocked" };
-  assert.deepEqual(scratch.windowCalls(), [clientWrite(102, "docs.1", labels), windowWrite("docs.1", labels)]);
+  assert.deepEqual(scratch.windowCalls(), [clientWrite(102, "docs.1", labels), taggedWindowWrite("docs.1", labels)]);
 });
 
 test("--window writes to each client's window too", () => {
