@@ -21,10 +21,13 @@
   label. The wrapper calls it after each `state` it writes around `zmx run`, where
   `zmx-state` is on PATH. `ZMX_ORRERY` names another program, or none when empty
   (IMP-021).
-- `zmx-state` asks orrery to write to every window that shows the session
-  (`set-zmx-session-attributes`), and falls back to the tagged window where orrery lacks
-  that command. A session attached by any means now receives its reports (orrery
-  IMP-244).
+- `zmx-state` writes to every window that shows the session, however it was opened. It
+  finds the session's clients, the `zmx attach` processes that name it, and asks orrery
+  for each one's window by `process=PID` (orrery IMP-244). It writes the session's name
+  too, as `zmx/session`. `zmx-state --sweep` writes every session a window shows and
+  clears a window that no longer shows its session. An older orrery is asked as before:
+  by its config's `set-zmx-session-attributes`, then for the tagged window. `pkgs.zmx-state`
+  now carries `jq` (IMP-023).
 - The flake declares `aarch64-linux`, so its packages, overlay and checks evaluate there.
   Not yet built on an aarch64 host.
 - `pkgs.zp`: zmx-picker 0.6.0. It lists sessions zmx cannot reach as

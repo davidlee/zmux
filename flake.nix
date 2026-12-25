@@ -114,7 +114,8 @@
 
         harnessTests =
           pkgs.runCommand "zmx-harness-tests" {
-            nativeBuildInputs = [pkgs.nodejs pkgs.expect] ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin pkgs.lsof;
+            # `jq` reads orrery's windows for `zmx-state --sweep`.
+            nativeBuildInputs = [pkgs.nodejs pkgs.expect pkgs.jq] ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin pkgs.lsof;
           } ''
             cp -r ${./harness} harness
             mkdir -p tests pkgs

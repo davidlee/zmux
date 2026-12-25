@@ -351,16 +351,27 @@ Claude can call `zmx` through its shell, but nothing gives it pi-zmx's tools. Wh
 that gap is worth closing is an open question: IDE-003.
 
 **Windows.** Under orrery, `zmx-state` also writes a session's `project` and `state`
-onto the window that shows it, as the attributes `zmux/project` and `zmux/state`, so
-that orrery can style or collect windows by them. Orrery finds the windows: every one whose
-terminal runs a `zmx attach` of the session, however it was opened (orrery IMP-244; the
-command is `set-zmx-session-attributes`). An orrery without that command is asked for
-the one window its launcher tagged `zmx/session=NAME`. With no window or no orrery,
-nothing is written and nothing is reported. It happens on every harness report and around every
-`zmx run`. `zmx-state --window NAME` does it alone, for a caller that has just opened a
-window on a session. `ZMX_ORRERY` names another program, or none when empty. Not
-covered yet: a harness in a jail, and a window opened on a session before its next
-report. That lives here because only the writer of a label can keep its copy true.
+onto each window that shows it, as the attributes `zmux/project` and `zmux/state`, with
+the session's name as `zmx/session`, so that orrery can style, collect or find windows by
+them. zmux finds the windows: a session's clients are the `zmx attach` processes that name
+it, read from `ps`, and orrery resolves each client's pid to the window it is in
+(`process=PID`, orrery IMP-244). A client in no window is nothing to report. When no
+client's window is written, an older orrery is asked by its config's
+`set-zmx-session-attributes`, then for the one window its launcher tagged
+`zmx/session=NAME`. It happens on every harness report and around every `zmx run`.
+
+- `zmx-state --window NAME` does it alone, for a caller that has just opened a window on
+  a session.
+- `zmx-state --sweep` does it for every session a window shows, and removes the three
+  attributes from a window tagged with a session it no longer shows. Nothing else removes
+  them, so a caller about to read them, such as a picker, runs it first. It needs `jq`,
+  which the package carries.
+
+`ZMX_ORRERY` names another program, or none when empty. Not covered yet: a harness in a
+jail (IMP-022), a terminal with splits, whose one window shows several sessions, and
+clients of a session of the same name under another `ZMX_DIR`. That lives here because
+only the writer of a label can keep its copy true, and only zmux knows how `zmx attach`
+is spelt.
 
 Notifications have no integration yet. When they do, it belongs in nix-config, not
 here.

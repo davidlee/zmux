@@ -1,6 +1,7 @@
 // A scratch HOME for testing a harness's state hook: the script installed as its
-// fragment expects, the real `zmx-state`, and fakes of `zmx` and `orrery` that record
-// their argv. Nothing here runs a harness, zmx or orrery.
+// fragment expects, the real `zmx-state`, fakes of `zmx` and `orrery` that record
+// their argv, and a fake `ps`. Nothing here runs a harness, zmx or orrery, or reads the
+// real process table.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -40,10 +41,16 @@ export function scratchZmx() {
   const fakeOrrery = (body: string) =>
     script(join(bin, "orrery"), `echo "\${ORRERY_TIMEOUT:-unbounded} $*" >> "${windowLog}"\n${body}`);
   const windowCalls = () => lines(windowLog);
+  // What the `windows` query serves; every other call succeeds in silence.
+  const windows = (items: object[]) => fakeOrrery(`[ "$1" != --json ] || cat <<'EOF'\n${JSON.stringify(items)}\nEOF`);
+  // The process table, a row of `pid ppid args` each: `zmx-state` finds a session's
+  // clients there.
+  const processes = (...rows: string[]) => script(join(bin, "ps"), `cat <<'EOF'\n${rows.join("\n")}\nEOF`);
 
   labels("id=1 project=docs");
   fakeOrrery("exit 0");
-  return { home, bin, fakeZmx, labels, relayed, calls, writes, fakeOrrery, windowCalls, dispose: () => rmSync(home, { recursive: true }) };
+  processes();
+  return { home, bin, fakeZmx, labels, relayed, calls, writes, fakeOrrery, windowCalls, windows, processes, dispose: () => rmSync(home, { recursive: true }) };
 }
 
 export function scratchHome(harness: string, configDir: string) {
