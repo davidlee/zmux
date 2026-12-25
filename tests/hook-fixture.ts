@@ -1,6 +1,6 @@
 // A scratch HOME for testing a harness's state hook: the script installed as its
-// fragment expects, the real `zmx-state`, and a fake `zmx` that records its argv.
-// Nothing here runs a harness or zmx.
+// fragment expects, the real `zmx-state`, and fakes of `zmx` and `orrery` that record
+// their argv. Nothing here runs a harness, zmx or orrery.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,7 +11,8 @@ export const harnessDir = (name: string) => resolve(import.meta.dirname, "../har
 // Claude Code's settings.json and Codex's hooks.json.
 export const registered = (fragment: string) => JSON.parse(readFileSync(fragment, "utf8")).hooks;
 
-// `zmx-state` on PATH in front of a fake `zmx`.
+// `zmx-state` on PATH in front of a fake `zmx` and a fake `orrery`, which shadows a
+// real one: no case can reach a real window.
 export function scratchZmx() {
   // Resolved, as a real HOME is: macOS puts tmpdir() behind a symlink, and a hook's
   // $PWD never matches an unresolved one.
@@ -31,11 +32,18 @@ export function scratchZmx() {
   const labels = (line: string) => fakeZmx(`[ "$1" = get ] && echo '${line}'\nexit 0`);
   // As a jail has it: no `zmx` of any use, and a relay's reply, without a newline.
   const relayed = (reply: string) => script(stateCommand, `echo "zmx-state $*" >> "${log}"\nprintf '%s' '${reply}'`);
-  const calls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
+  const lines = (path: string) => (existsSync(path) ? readFileSync(path, "utf8").trim().split("\n") : []);
+  const calls = () => lines(log);
   const writes = () => calls().filter((call) => call.startsWith("set "));
+  // Each call's wait bound, then its argv.
+  const windowLog = join(home, "window-calls");
+  const fakeOrrery = (body: string) =>
+    script(join(bin, "orrery"), `echo "\${ORRERY_TIMEOUT:-unbounded} $*" >> "${windowLog}"\n${body}`);
+  const windowCalls = () => lines(windowLog);
 
   labels("id=1 project=docs");
-  return { home, bin, fakeZmx, labels, relayed, calls, writes, dispose: () => rmSync(home, { recursive: true }) };
+  fakeOrrery("exit 0");
+  return { home, bin, fakeZmx, labels, relayed, calls, writes, fakeOrrery, windowCalls, dispose: () => rmSync(home, { recursive: true }) };
 }
 
 export function scratchHome(harness: string, configDir: string) {

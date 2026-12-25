@@ -15,6 +15,12 @@
   `orrery-project-for` is on PATH and has a project for the directory. Otherwise it
   derives the project as before. `ZMX_PROJECT_FOR` names another program, or none when
   empty (IMP-020).
+- `zmx-state` writes a session's `project` and `state` onto its orrery window, as the
+  attributes `zmux/project` and `zmux/state`, where `orrery` is on PATH and a window is
+  tagged `zmx/session=NAME`. `zmx-state --window NAME` does that alone and writes no
+  label. The wrapper calls it after each `state` it writes around `zmx run`, where
+  `zmx-state` is on PATH. `ZMX_ORRERY` names another program, or none when empty
+  (IMP-021).
 - The flake declares `aarch64-linux`, so its packages, overlay and checks evaluate there.
   Not yet built on an aarch64 host.
 - `pkgs.zp`: zmx-picker 0.6.0. It lists sessions zmx cannot reach as

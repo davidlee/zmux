@@ -472,6 +472,59 @@ run_records_a_task_failure_after_the_caller_is_terminated() {
   assert_argv "$ZMX_STUB_LOG" 5 set p.i state=failed
 }
 
+# A `zmx-state` on the bare PATH, exiting $1, that records each call as one line:
+# its arguments, then what it could read of its stdin. Pure shell, as the stubs are.
+have_zmx_state() {
+  printf '%s\n' '#!/bin/sh' "stdin=''" 'read -r stdin' \
+    "printf '%s|%s\n' \"\$*\" \"\$stdin\" >> '$work/state-calls'" "exit ${1:-0}" \
+    > "$work/bare/zmx-state"
+  chmod 0755 "$work/bare/zmx-state"
+}
+
+assert_state_calls() {
+  local got want
+  got=$(cat "$work/state-calls" 2> /dev/null)
+  want=$(printf '%s\n' "$@")
+  if [ "$got" != "$want" ]; then
+    printf '  zmx-state calls got:  %s\n  zmx-state calls want: %s\n' "${got//$'\n'/ }" "$*"
+    return 1
+  fi
+}
+
+run_has_zmx_state_show_each_state_on_the_sessions_window() {
+  have_session p.i
+  have_zmx_state
+  zmx_bare run p.i make test > /dev/null
+  assert_state_calls '--window p.i|' '--window p.i|'
+}
+
+run_shows_a_detached_dispatch_once() {
+  have_session p.i
+  have_zmx_state
+  zmx_bare run p.i -d sleep 9 > /dev/null
+  assert_state_calls '--window p.i|'
+}
+
+run_keeps_a_piped_command_from_zmx_state() {
+  have_session p.i
+  have_zmx_state
+  printf 'make test\n' | zmx_bare run p.i > /dev/null
+  assert_state_calls '--window p.i|' '--window p.i|'
+}
+
+run_is_unchanged_by_a_failing_zmx_state() {
+  have_session p.i
+  have_zmx_state 1
+  local out status=0
+  out=$(zmx_bare run p.i make 2> "$tmp/err") || status=$?
+  assert_status "$status" 0 || return 1
+  if [ "$out" != task-output ] || [ -s "$tmp/err" ]; then
+    printf '  stdout "%s", stderr "%s"\n' "$out" "$(cat "$tmp/err")"
+    return 1
+  fi
+  assert_calls "$ZMX_STUB_LOG" 4
+}
+
 run_leaves_working_in_place_when_it_detaches() {
   have_session p.i
   zmx_bare run p.i -d sleep 9
@@ -1862,6 +1915,10 @@ run_case run-brackets run_brackets_the_dispatch_with_state
 run_case run-failure run_exits_with_the_task_code_and_records_failure
 run_case run-terminated run_records_the_task_result_after_the_caller_is_terminated
 run_case run-terminated-failure run_records_a_task_failure_after_the_caller_is_terminated
+run_case run-window run_has_zmx_state_show_each_state_on_the_sessions_window
+run_case run-window-detached run_shows_a_detached_dispatch_once
+run_case run-window-stdin run_keeps_a_piped_command_from_zmx_state
+run_case run-window-failing run_is_unchanged_by_a_failing_zmx_state
 run_case run-detached run_leaves_working_in_place_when_it_detaches
 run_case run-creates run_creates_a_labelled_session_and_keeps_the_output_clean
 run_case run-creates-undotted run_creates_an_undotted_session_without_labels

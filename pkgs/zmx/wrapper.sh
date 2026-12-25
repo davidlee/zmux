@@ -9,8 +9,9 @@
 # contract this implements.
 #
 # The real binary is addressed by absolute path, substituted at build time, so
-# this script can never re-enter itself. Its only external command is
-# systemd-run: the user's PATH stays the user's.
+# this script can never re-enter itself. Its only external commands are
+# systemd-run, and zmx-state where there is one: the user's PATH stays the
+# user's.
 set -u
 
 REAL_ZMX='@zmx@'
@@ -162,6 +163,15 @@ do_attach() {
   fi
 }
 
+# Writes state $2 on session $1. A window that shows the session is told by
+# zmx-state, where there is one: which window, and how, is its to know (ADR-003).
+# It gets no stdin, which may be the task.
+write_state() {
+  "$REAL_ZMX" set "$1" "state=$2" >/dev/null 2>&1 || return 0
+  command -v zmx-state >/dev/null 2>&1 || return 0
+  zmx-state --window "$1" </dev/null >/dev/null 2>&1 || :
+}
+
 do_run() {
   # run NAME [command...], with -d anywhere after the name.
   [ -n "${1-}" ] || exec "$REAL_ZMX" run "$@"
@@ -199,7 +209,7 @@ do_run() {
     exec "$REAL_ZMX" run "$name" "$@"
   fi
 
-  "$REAL_ZMX" set "$name" state=working >/dev/null 2>&1
+  write_state "$name" working
 
   # A subshell, so the outcome is still recorded when the caller is terminated:
   # pi's exec timeout signals this process alone, and the task runs on.
@@ -218,9 +228,9 @@ do_run() {
     fi
 
     if [ "$task_status" -eq 0 ]; then
-      "$REAL_ZMX" set "$name" state=done >/dev/null 2>&1
+      write_state "$name" 'done'
     else
-      "$REAL_ZMX" set "$name" state=failed >/dev/null 2>&1
+      write_state "$name" failed
     fi
     exit "$status"
   )

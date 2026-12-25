@@ -350,8 +350,18 @@ What each harness has so far:
 Claude can call `zmx` through its shell, but nothing gives it pi-zmx's tools. Whether
 that gap is worth closing is an open question: IDE-003.
 
-Windows and notifications have no integration yet. When they do, it belongs in
-nix-config, not here.
+**Windows.** Under orrery, `zmx-state` also writes a session's `project` and `state`
+onto the window that shows it, as the attributes `zmux/project` and `zmux/state`, so
+that orrery can style or collect windows by them. The window is the one orrery's
+launcher tagged `zmx/session=NAME`; with no such window, several, or no orrery, nothing
+is written and nothing is reported. It happens on every harness report and around every
+`zmx run`. `zmx-state --window NAME` does it alone, for a caller that has just opened a
+window on a session. `ZMX_ORRERY` names another program, or none when empty. Not
+covered yet: a harness in a jail, and a window opened on a session before its next
+report. That lives here because only the writer of a label can keep its copy true.
+
+Notifications have no integration yet. When they do, it belongs in nix-config, not
+here.
 
 ## vocabulary
 
