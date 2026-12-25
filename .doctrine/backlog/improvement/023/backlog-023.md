@@ -128,3 +128,18 @@ proposals.
 - **Splits**: one window, several sessions; the last report's tag stands, and
   the sweep clears it only when that session has no client there.
 - Jails: IMP-022.
+
+### After the config's prototype went (2026-12-26)
+
+The user reloaded an orrery config with no `set-zmx-session-attributes`
+(orrery RFC-013, "After the build"), and agreed that the fallback to it goes.
+`window_attributes` now asks only for the tagged window when no client's
+window is written. One test of the old chain is removed and one rewritten;
+README and CHANGELOG follow. The sweep ran live once, through orrery's
+`sweep-zmx-windows`: nothing was cleared wrongly, and the window with two
+sessions took the tag of the last written.
+
+Agreed by the user the same day: a window with several sessions keeps the
+last to report, until that causes a wrong visit or a wrong colour.
+
+Not deployed: `just ship`, then a rebuild.
