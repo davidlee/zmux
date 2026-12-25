@@ -5,8 +5,8 @@ id = 21
 slug = "orrery-window-attributes"
 title = "Write a session's project and agent state onto its orrery window as attributes zmux/project and zmux/state"
 kind = "improvement"
-status = "open"
-resolution = ""                 # seeded empty so `backlog edit` sets it in place
+status = "resolved"
+resolution = "done"
 created = "2026-12-25"
 updated = "2026-12-25"
 tags = []
@@ -20,3 +20,7 @@ tags = []
 needs    = []                   # item→item hard prerequisite
 after    = []                   # item→item soft sequence: { to, rank? }
 triggers = []                   # watched source globs: { globs, note? }
+
+[[relation]]
+label = "related"
+target = "ADR-003"
