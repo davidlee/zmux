@@ -23,3 +23,19 @@ a socket round trip per state write and writes nothing. Either the client
 refuses `--window` itself, or the relay learns it.
 
 The change is in nix-config, not here (README § integrations).
+
+## Built in ~/flakes, uncommitted (2026-12-26)
+
+From orrery RFC-013, question 8. `agents/zmx-state-relay.nix`: the handler
+checks the value, then runs the host's `zmx-state VALUE` under the 3 s bound,
+with the launcher's `ZMX_SESSION`. Its reply is what `zmx-state` prints. The
+relay starts when `zmx-state` is on the launching PATH, where it asked for
+`zmx` before. The check `agents#checks.….zmx-state-relay` now stubs
+`zmx-state`; it was seen to fail first and passes. `agents/README.md` follows.
+
+Since IMP-023 the host's `zmx-state` finds the session's windows from the
+host's process table, so nothing of the jail's but the value is used.
+
+Not done: `--window` from a jail still costs a round trip that the handler
+refuses. Not checked: a real jail (needs a rebuild), and flakes' whole gate;
+the two nix files pass alejandra.
