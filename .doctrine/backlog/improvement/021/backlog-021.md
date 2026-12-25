@@ -32,17 +32,17 @@ Where zmux writes the `project` and `state` labels, also write them to the
 session's orrery window:
 
 ```sh
-orrery set-window-attributes launch/zmx=NAME '{"zmux/state": "blocked"}'
+orrery set-window-attributes zmx/session=NAME '{"zmux/state": "blocked"}'
 ```
 
 - Keys: `zmux/project`, `zmux/state`. Values: the label values as they are.
-- `launch/zmx=NAME` designates the window tagged with the session by
+- `zmx/session=NAME` designates the window tagged with the session by
   orrery's zmx picker (the key was `zmx` before orrery CHR-059). Orrery refuses when no window or several match (its DEC-456).
 - A null value deletes a key. Clear `zmux/state` where the label is cleared.
 
 ## Open
 
-- A terminal not opened through orrery's picker has no `launch/zmx` tag, so the
+- A terminal not opened through orrery's picker has no `zmx/session` tag, so the
   designator finds nothing. Either zmux tags the window too, which needs a
   way to name its own window, or those windows stay on inference.
 - A session attached in several terminals matches several windows.
