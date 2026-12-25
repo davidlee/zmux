@@ -15,8 +15,12 @@ const run = (args: string[], session = "docs.1", env: Record<string, string> = {
     env: { PATH: `${scratch.bin}:${process.env.PATH}`, ZMX_SESSION: session, ...env },
   });
 
-// One write to the window of session $1, bounded to a second.
+// One write to the windows that show session $1, bounded to a second.
 const windowWrite = (session: string, attributes: Record<string, string>) =>
+  `1 set-zmx-session-attributes ${session} ${JSON.stringify(attributes)}`;
+
+// The same to the one window orrery's launcher tagged, for an orrery without that command.
+const taggedWindowWrite = (session: string, attributes: Record<string, string>) =>
   `1 set-window-attributes zmx/session=${session} ${JSON.stringify(attributes)}`;
 
 beforeEach(() => {
@@ -112,6 +116,13 @@ for (const [what, arrange] of unusable) {
     assert.equal(stderr, "");
   });
 }
+
+test("an orrery that refuses the write by session is asked for the tagged window", () => {
+  scratch.fakeOrrery('[ "$1" != set-zmx-session-attributes ]');
+  run(["blocked"]);
+  const attributes = { "zmux/project": "docs", "zmux/state": "blocked" };
+  assert.deepEqual(scratch.windowCalls(), [windowWrite("docs.1", attributes), taggedWindowWrite("docs.1", attributes)]);
+});
 
 test("orrery turned off is not called", () => {
   run(["blocked"], "docs.1", { ZMX_ORRERY: "" });

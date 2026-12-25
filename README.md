@@ -352,9 +352,11 @@ that gap is worth closing is an open question: IDE-003.
 
 **Windows.** Under orrery, `zmx-state` also writes a session's `project` and `state`
 onto the window that shows it, as the attributes `zmux/project` and `zmux/state`, so
-that orrery can style or collect windows by them. The window is the one orrery's
-launcher tagged `zmx/session=NAME`; with no such window, several, or no orrery, nothing
-is written and nothing is reported. It happens on every harness report and around every
+that orrery can style or collect windows by them. Orrery finds the windows: every one whose
+terminal runs a `zmx attach` of the session, however it was opened (orrery IMP-244; the
+command is `set-zmx-session-attributes`). An orrery without that command is asked for
+the one window its launcher tagged `zmx/session=NAME`. With no window or no orrery,
+nothing is written and nothing is reported. It happens on every harness report and around every
 `zmx run`. `zmx-state --window NAME` does it alone, for a caller that has just opened a
 window on a session. `ZMX_ORRERY` names another program, or none when empty. Not
 covered yet: a harness in a jail, and a window opened on a session before its next

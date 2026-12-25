@@ -9,9 +9,9 @@
 # window holds (IMP-021). `--window NAME` does that alone, for session NAME, and
 # writes no label: for a caller that knows the window is new or the labels changed.
 
-# Writes the project and state among labels $2 onto the window that shows session $1:
-# the one orrery's launcher tagged zmx/session. No such window, several, or no orrery
-# is nothing to report. $ZMX_ORRERY names the program; empty turns this off.
+# Writes the project and state among labels $2 onto the windows that show session $1,
+# as orrery finds them; failing that, onto the one its launcher tagged zmx/session. No
+# such window or no orrery is nothing to report. $ZMX_ORRERY names the program; empty turns this off.
 window_attributes() {
   orrery=${ZMX_ORRERY-orrery}
   [ -n "$orrery" ] && command -v "$orrery" >/dev/null 2>&1 || return 0
@@ -32,8 +32,12 @@ window_attributes() {
 
   # In the foreground, so that two reports land in order; orrery's client bounds its
   # own wait, so a hook can't hang on it.
-  ORRERY_TIMEOUT=1 "$orrery" set-window-attributes "zmx/session=$1" "{$attributes}" \
-    </dev/null >/dev/null 2>&1 || :
+  # By session, so that every window showing it is written, however it was opened
+  # (orrery IMP-244); an orrery without that command writes the tagged window.
+  ORRERY_TIMEOUT=1 "$orrery" set-zmx-session-attributes "$1" "{$attributes}" \
+    </dev/null >/dev/null 2>&1 ||
+    ORRERY_TIMEOUT=1 "$orrery" set-window-attributes "zmx/session=$1" "{$attributes}" \
+      </dev/null >/dev/null 2>&1 || :
 }
 
 if [ "${1:-}" = --window ]; then
